@@ -86,7 +86,7 @@ class TestLLMConnectionEndpoint(DirectoriesMixin, APITestCase):
     @patch("paperless_ai.connection.test_llm_connection")
     def test_connection_uses_stored_config(self, mock_test) -> None:
         mock_test.return_value = "Connected."
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_backend = LLMBackend.OLLAMA
         config.llm_model = "stored-model"
         config.save()
@@ -101,7 +101,7 @@ class TestLLMConnectionEndpoint(DirectoriesMixin, APITestCase):
     @patch("paperless_ai.connection.test_llm_connection")
     def test_connection_request_overrides_stored_config(self, mock_test) -> None:
         mock_test.return_value = "Connected."
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_backend = LLMBackend.OLLAMA
         config.llm_model = "stored-model"
         config.save()
@@ -145,7 +145,7 @@ class TestLLMConnectionEndpoint(DirectoriesMixin, APITestCase):
     @patch("paperless_ai.connection.test_llm_connection")
     def test_connection_obfuscated_api_key_uses_stored(self, mock_test) -> None:
         mock_test.return_value = "Connected."
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_backend = LLMBackend.OPENAI_LIKE
         config.llm_api_key = "stored-secret"
         config.save()
@@ -195,7 +195,7 @@ class TestListLLMModelsEndpoint(DirectoriesMixin, APITestCase):
         mock_list,
     ) -> None:
         mock_list.return_value = ["nomic-embed-text"]
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_backend = LLMBackend.OPENAI_LIKE
         config.llm_endpoint = "http://llm.example:1234/v1"
         config.llm_embedding_backend = LLMBackend.OPENAI_LIKE
@@ -224,7 +224,7 @@ class TestListLLMModelsEndpoint(DirectoriesMixin, APITestCase):
     @patch("paperless_ai.connection.list_llm_models")
     def test_list_models_request_overrides_stored_config(self, mock_list) -> None:
         mock_list.return_value = ["new-model"]
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_backend = LLMBackend.OLLAMA
         config.llm_endpoint = "http://stored.example:11434"
         config.save()
@@ -263,7 +263,6 @@ class TestEmbeddingConnectionEndpoint(DirectoriesMixin, APITestCase):
         data = response.json()
         self.assertTrue(data["success"])
 
-    @patch("paperless_ai.connection.test_embedding_connection")
     def test_embedding_connection_unsupported_backend(self) -> None:
         response = self.client.post(
             self.ENDPOINT,
@@ -276,7 +275,7 @@ class TestEmbeddingConnectionEndpoint(DirectoriesMixin, APITestCase):
     @patch("paperless_ai.connection.test_embedding_connection")
     def test_embedding_connection_uses_stored_config(self, mock_test) -> None:
         mock_test.return_value = "Connected."
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_embedding_backend = LLMBackend.OPENAI_LIKE
         config.llm_embedding_endpoint = "http://embed.example:1234/v1"
         config.llm_embedding_model = "nomic-embed-text"
@@ -295,7 +294,7 @@ class TestEmbeddingConnectionEndpoint(DirectoriesMixin, APITestCase):
         mock_test,
     ) -> None:
         mock_test.return_value = "Connected."
-        config = ApplicationConfiguration.load()
+        config = ApplicationConfiguration.objects.get_or_create()[0]
         config.llm_embedding_backend = LLMBackend.OPENAI_LIKE
         config.save()
 
