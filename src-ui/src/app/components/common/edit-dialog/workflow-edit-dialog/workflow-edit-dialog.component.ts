@@ -912,6 +912,31 @@ export class WorkflowEditDialogComponent
       )
     }
 
+    if (formValues?.actions?.length) {
+      formValues.actions = formValues.actions.map(
+        (action: any, index: number) => {
+          if (action.type !== WorkflowActionType.ApplyAiSuggestions) {
+            return action
+          }
+          const actionFormGroup = this.actionFields.at(index) as FormGroup
+          const includeCustomFields = !!actionFormGroup.get(
+            'ai_include_custom_fields'
+          )?.value
+          const fields: AISuggestionField[] = (
+            action.ai_suggestion_fields ?? []
+          ).filter((field: AISuggestionField) => {
+            return field !== AISuggestionField.CustomFields
+          })
+          if (includeCustomFields && !fields.includes(AISuggestionField.CustomFields)) {
+            fields.push(AISuggestionField.CustomFields)
+          }
+          action.ai_suggestion_fields = fields
+          delete action.ai_include_custom_fields
+          return action
+        }
+      )
+    }
+
     return formValues
   }
 
@@ -1364,7 +1389,14 @@ export class WorkflowEditDialogComponent
           this.formatPasswords(action.passwords ?? [])
         ),
         ai_suggestion_fields: new FormControl(
-          action.ai_suggestion_fields ?? []
+          (action.ai_suggestion_fields ?? []).filter(
+            (field) => field !== AISuggestionField.CustomFields
+          )
+        ),
+        ai_include_custom_fields: new FormControl(
+          (action.ai_suggestion_fields ?? []).includes(
+            AISuggestionField.CustomFields
+          )
         ),
         ai_create_missing: new FormControl(!!action.ai_create_missing),
         ai_overwrite_existing: new FormControl(!!action.ai_overwrite_existing),
@@ -1516,6 +1548,7 @@ export class WorkflowEditDialogComponent
       },
       passwords: [],
       ai_suggestion_fields: [],
+      ai_include_custom_fields: false,
       ai_create_missing: false,
       ai_overwrite_existing: false,
     }

@@ -495,6 +495,47 @@ describe('WorkflowEditDialogComponent', () => {
     )
   })
 
+  it('should map the custom fields toggle to ai_suggestion_fields when saving', () => {
+    component.object = {
+      name: 'Workflow 1',
+      order: 0,
+      enabled: true,
+      triggers: [{ type: WorkflowTriggerType.DocumentAdded }],
+      actions: [
+        {
+          type: WorkflowActionType.ApplyAiSuggestions,
+          ai_suggestion_fields: [
+            AISuggestionField.Title,
+            AISuggestionField.CustomFields,
+          ],
+          ai_create_missing: true,
+          ai_overwrite_existing: true,
+        },
+      ],
+    } as Workflow
+    component.ngOnInit()
+
+    const action = component.actionFields.at(0)
+    // The toggle takes custom_fields out of the static multiselect
+    expect(action.get('ai_suggestion_fields').value).toEqual([
+      AISuggestionField.Title,
+    ])
+    expect(action.get('ai_include_custom_fields').value).toBeTruthy()
+
+    let formValues = component['getFormValues']()
+    expect(formValues.actions[0].ai_suggestion_fields).toEqual([
+      AISuggestionField.Title,
+      AISuggestionField.CustomFields,
+    ])
+    expect(formValues.actions[0].ai_include_custom_fields).toBeUndefined()
+
+    action.get('ai_include_custom_fields').setValue(false)
+    formValues = component['getFormValues']()
+    expect(formValues.actions[0].ai_suggestion_fields).toEqual([
+      AISuggestionField.Title,
+    ])
+  })
+
   it('should default apply AI suggestions options on a new action', () => {
     component.object = {
       name: 'Workflow 1',
@@ -507,6 +548,7 @@ describe('WorkflowEditDialogComponent', () => {
 
     const action = component.actionFields.at(component.actionFields.length - 1)
     expect(action.get('ai_suggestion_fields').value).toEqual([])
+    expect(action.get('ai_include_custom_fields').value).toBeFalsy()
     expect(action.get('ai_create_missing').value).toBeFalsy()
     expect(action.get('ai_overwrite_existing').value).toBeFalsy()
   })

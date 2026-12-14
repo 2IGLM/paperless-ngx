@@ -5932,6 +5932,7 @@ SUGGESTIONS: ClassificationSuggestions = {
         "new_names": ["Suggested Storage Path"],
     },
     "dates": ["2024-03-05"],
+    "custom_fields": {},
 }
 
 ALL_SUGGESTION_FIELDS = [
@@ -6548,3 +6549,183 @@ class TestApplyAISuggestionsWorkflowAction(
         self.doc.refresh_from_db()
         self.assertEqual(changed, ["created"])
         self.assertEqual(self.doc.created, datetime.date(2019, 7, 4))
+
+    def test_custom_fields_are_applied_with_type_casting(self) -> None:
+        """
+        GIVEN:
+            - Custom fields of several data types
+            - AI suggestions keyed by field name
+        WHEN:
+            - The action is applied
+        THEN:
+            - Values are stored cast to the field's type
+            - Select options are matched by label case-insensitively
+        """
+        CustomField.objects.create(
+            name="Invoice number",
+            data_type=CustomField.FieldDataType.STRING,
+        )
+        CustomField.objects.create(
+            name="Due date",
+            data_type=CustomField.FieldDataType.DATE,
+        )
+        CustomField.objects.create(
+            name="Paid",
+            data_type=CustomField.FieldDataType.BOOL,
+        )
+        CustomField.objects.create(
+            name="Pages",
+            data_type=CustomField.FieldDataType.INT,
+        )
+        CustomField.objects.create(
+            name="Amount",
+            data_type=CustomField.FieldDataType.FLOAT,
+        )
+        CustomField.objects.create(
+            name="Total",
+            data_type=CustomField.FieldDataType.MONETARY,
+        )
+        CustomField.objects.create(
+            name="Status",
+            data_type="select",
+            extra_data={
+                "select_options": [
+                    {"id": "opt-open", "label": "Open"},
+                    {"id": "opt-paid", "label": "Paid"},
+                ],
+            },
+        )
+        CustomField.objects.create(
+            name="Invoice link",
+            data_type=CustomField.FieldDataType.DOCUMENTLINK,
+        )
+
+        action = self.make_action(
+            ai_suggestion_fields=[WorkflowAction.AISuggestionField.CUSTOM_FIELDS],
+        )
+        suggestions: ClassificationSuggestions = {
+            **SUGGESTIONS,
+            "custom_fields": {
+                "Invoice number": " INV-0815 ",
+                "Due date": "The invoice is due 2024-05-17.",
+                "Paid": "yes",
+                "Pages": "3",
+                "Amount": "12.5",
+                "Total": "1234.50",
+                "Status": "paid",
+                "Invoice link": "999",
+                "Unknown field": "whatever",
+            },
+        }
+        changed = self.apply(action, suggestions)
+
+        self.assertCountEqual(
+            changed,
+            [
+                "Invoice number",
+                "Due date",
+                "Paid",
+                "Pages",
+                "Amount",
+                "Total",
+                "Status",
+            ],
+        )
+        instances = {
+            instance.field.name: instance
+            for instance in CustomFieldInstance.objects.filter(document=self.doc)
+        }
+        self.assertEqual(instances["Invoice number"].value, "INV-0815")
+        self.assertEqual(instances["Due date"].value, datetime.date(2024, 5, 17))
+        self.assertTrue(instances["Paid"].value)
+        self.assertEqual(instances["Pages"].value, 3)
+        self.assertEqual(instances["Amount"].value, 12.5)
+        self.assertEqual(instances["Total"].value, "1234.50")
+        self.assertEqual(instances["Status"].value, "opt-paid")
+        # Document links and unknown fields are never written
+        self.assertNotIn("Invoice link", instances)
+        self.assertNotIn("Unknown field", instances)
+
+    def test_custom_field_invalid_values_are_discarded(self) -> None:
+        """
+        GIVEN:
+            - Suggestions that do not fit the custom field types
+        WHEN:
+            - The action is applied
+        THEN:
+            - Nothing is written for the invalid values
+        """
+        CustomField.objects.create(
+            name="Due date",
+            data_type=CustomField.FieldDataType.DATE,
+        )
+        CustomField.objects.create(
+            name="Pages",
+            data_type=CustomField.FieldDataType.INT,
+        )
+        CustomField.objects.create(
+            name="Status",
+            data_type=CustomField.FieldDataType.SELECT,
+            extra_data={
+                "select_options": [{"id": "opt-paid", "label": "Paid"}],
+            },
+        )
+        action = self.make_action(
+            ai_suggestion_fields=[WorkflowAction.AISuggestionField.CUSTOM_FIELDS],
+        )
+        suggestions: ClassificationSuggestions = {
+            **SUGGESTIONS,
+            "custom_fields": {
+                "Due date": "sometime next year",
+                "Pages": "three",
+                "Status": "unknown option",
+            },
+        }
+        changed = self.apply(action, suggestions)
+
+        self.assertEqual(changed, [])
+        self.assertEqual(CustomFieldInstance.objects.filter(document=self.doc).count(), 0)
+
+    def test_custom_field_existing_value_respects_overwrite(self) -> None:
+        """
+        GIVEN:
+            - A custom field with an existing value
+            - A new AI suggestion for the same field
+        WHEN:
+            - The action is applied without overwrite
+        THEN:
+            - The existing value is kept
+            - With overwrite enabled, the suggestion is written
+        """
+        field = CustomField.objects.create(name="Invoice number", data_type="string")
+        CustomFieldInstance.objects.create(
+            document=self.doc,
+            field=field,
+            value_text="old value",
+        )
+        suggestions: ClassificationSuggestions = {
+            **SUGGESTIONS,
+            "custom_fields": {"Invoice number": "new value"},
+        }
+        action = self.make_action(
+            ai_suggestion_fields=[WorkflowAction.AISuggestionField.CUSTOM_FIELDS],
+        )
+        changed = self.apply(action, suggestions)
+        self.doc.refresh_from_db()
+        self.assertEqual(changed, [])
+        self.assertEqual(
+            CustomFieldInstance.objects.get(document=self.doc, field=field).value,
+            "old value",
+        )
+
+        action = self.make_action(
+            ai_suggestion_fields=[WorkflowAction.AISuggestionField.CUSTOM_FIELDS],
+            ai_overwrite_existing=True,
+        )
+        changed = self.apply(action, suggestions)
+        self.doc.refresh_from_db()
+        self.assertEqual(changed, ["Invoice number"])
+        self.assertEqual(
+            CustomFieldInstance.objects.get(document=self.doc, field=field).value,
+            "new value",
+        )

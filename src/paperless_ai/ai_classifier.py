@@ -3,6 +3,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth.models import User
 
+from documents.models import CustomField
 from documents.models import Document
 from documents.permissions import permitted_document_ids
 from documents.permissions import user_is_active_superuser
@@ -106,10 +107,64 @@ def get_llm_output_language(ai_config: AIConfig, user: User | None) -> str | Non
     return output_language
 
 
+CUSTOM_FIELD_TYPE_LABELS: dict[str, str] = {
+    CustomField.FieldDataType.STRING: "text",
+    CustomField.FieldDataType.URL: "URL",
+    CustomField.FieldDataType.DATE: "date in YYYY-MM-DD format",
+    CustomField.FieldDataType.BOOL: "boolean, true or false",
+    CustomField.FieldDataType.INT: "whole number",
+    CustomField.FieldDataType.FLOAT: "number",
+    CustomField.FieldDataType.MONETARY: "monetary amount",
+    CustomField.FieldDataType.SELECT: "select",
+    CustomField.FieldDataType.LONG_TEXT: "long text",
+}
+
+
+def build_custom_fields_prompt_block() -> str:
+    """
+    Instruction block listing the configurable custom fields the model may
+    fill, or an empty string when there is nothing to suggest. Document-link
+    fields are excluded: they reference other document IDs, which the model
+    cannot know.
+    """
+    fields = CustomField.objects.exclude(
+        data_type=CustomField.FieldDataType.DOCUMENTLINK,
+    )
+    if not fields.exists():
+        return ""
+
+    lines = [
+        (
+            "Also fill in these custom fields, but only when their value is "
+            'evident from the document. Answer with an object keyed by the '
+            'exact field name, e.g. {"Status": "paid"}. Omit fields you '
+            "cannot determine from the document:"
+        ),
+    ]
+    for field in fields:
+        type_label = CUSTOM_FIELD_TYPE_LABELS.get(
+            field.data_type,
+            field.data_type,
+        )
+        if field.data_type == CustomField.FieldDataType.SELECT:
+            options = (field.extra_data or {}).get("select_options", [])
+            option_labels = [
+                str(option.get("label", "")) for option in options
+            ]
+            if option_labels:
+                type_label = (
+                    "select, choose exactly one of: "
+                    + ", ".join(f'"{label}"' for label in option_labels)
+                )
+        lines.append(f'- "{field.name}" ({type_label})')
+    return "\n".join(lines)
+
+
 def build_prompt_without_rag(
     document: Document,
     config: AIConfig,
     candidates: TaxonomyCandidates | None = None,
+    custom_fields_block: str = "",
 ) -> str:
     filename = document.filename or ""
     content = truncate_content(
@@ -129,6 +184,7 @@ def build_prompt_without_rag(
             content=content,
             taxonomy_block=taxonomy_block,
             has_candidates=has_candidates,
+            custom_fields_block=custom_fields_block,
         ),
     )
 
@@ -138,11 +194,13 @@ def build_prompt_with_rag(
     config: AIConfig,
     candidates: TaxonomyCandidates | None = None,
     context: str = "",
+    custom_fields_block: str = "",
 ) -> str:
     base_prompt = build_prompt_without_rag(
         document,
         config,
         candidates=candidates,
+        custom_fields_block=custom_fields_block,
     )
     truncated_context = truncate_content(
         context,
@@ -280,6 +338,7 @@ def parse_ai_response(raw: dict) -> ClassificationSuggestions:
         document_types=_choice(raw.get("document_types")),
         storage_paths=_choice(raw.get("storage_paths")),
         dates=raw.get("dates", []),
+        custom_fields=raw.get("custom_fields") or {},
     )
 
 
@@ -303,6 +362,8 @@ def get_ai_document_classification(
     document: Document,
     user: User | None = None,
     output_language: str | None = None,
+    *,
+    include_custom_fields: bool = False,
 ) -> ClassificationSuggestions:
     ai_config = AIConfig()
 
@@ -312,6 +373,9 @@ def get_ai_document_classification(
         ai_config,
         candidates=candidates,
         context=context,
+        custom_fields_block=(
+            build_custom_fields_prompt_block() if include_custom_fields else ""
+        ),
     )
 
     client = AIClient()
@@ -348,5 +412,8 @@ def get_ai_document_classification(
                 document_types=_localized_choice("document_types"),
                 storage_paths=_localized_choice("storage_paths"),
                 dates=suggestions["dates"],
+                # Custom field values are not localized: select values must
+                # stay verbatim options and typed values are not prose.
+                custom_fields=suggestions["custom_fields"],
             )
     return suggestions

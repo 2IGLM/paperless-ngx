@@ -1,17 +1,24 @@
 import logging
+import re
 from datetime import date
 from datetime import datetime
+from typing import Any
 from typing import TypeVar
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 
 from documents.models import Correspondent
+from documents.models import CustomField
+from documents.models import CustomFieldInstance
 from documents.models import Document
 from documents.models import DocumentType
 from documents.models import MatchingModel
 from documents.models import StoragePath
 from documents.models import Tag
 from documents.models import WorkflowAction
+from documents.validators import monetary_validator
 from paperless.config import AIConfig
 from paperless_ai.ai_classifier import get_ai_document_classification
 from paperless_ai.ai_classifier import get_llm_output_language
@@ -29,6 +36,9 @@ logger = logging.getLogger("paperless.workflows.ai")
 
 AISuggestionField = WorkflowAction.AISuggestionField
 ObjT = TypeVar("ObjT", bound=MatchingModel)
+
+TRUE_VALUES = {"true", "yes", "1", "ja", "wahr"}
+FALSE_VALUES = {"false", "no", "0", "nein", "falsch"}
 
 # Tags use m2m relation instead
 DIRECT_FIELDS: dict[str, str] = {
@@ -110,6 +120,128 @@ def resolve_tags(
     return tags
 
 
+def cast_custom_field_value(field: CustomField, raw_value: Any) -> Any:
+    """
+    Convert a raw AI suggestion into the typed value a CustomFieldInstance
+    stores for the field's data type, or None when it does not fit.
+    """
+    if raw_value is None:
+        return None
+    if isinstance(raw_value, bool):
+        raw_value = "true" if raw_value else "false"
+    if not isinstance(raw_value, (int, float)):
+        value = str(raw_value).strip()
+        if not value:
+            return None
+    else:
+        value = raw_value
+    data_type = field.data_type
+    try:
+        if data_type == CustomField.FieldDataType.SELECT:
+            options = (field.extra_data or {}).get("select_options", [])
+            for option in options:
+                if str(option.get("label", "")).lower() == str(value).lower():
+                    return str(option["id"])
+            return None
+        if data_type == CustomField.FieldDataType.BOOL:
+            lowered = str(value).strip().lower()
+            if lowered in TRUE_VALUES:
+                return True
+            if lowered in FALSE_VALUES:
+                return False
+            return None
+        if data_type == CustomField.FieldDataType.DATE:
+            match = re.search(r"\d{4}-\d{2}-\d{2}", str(value))
+            if not match:
+                return None
+            return datetime.strptime(match.group(), "%Y-%m-%d").date()
+        if data_type == CustomField.FieldDataType.INT:
+            return int(str(value).strip())
+        if data_type == CustomField.FieldDataType.FLOAT:
+            return float(str(value).strip())
+        if data_type == CustomField.FieldDataType.MONETARY:
+            text = str(value).strip()
+            try:
+                monetary_validator(text)
+                return text
+            except ValidationError:
+                try:
+                    return f"{float(text):.2f}"
+                except ValueError:
+                    return None
+        text = str(value).strip()
+        if data_type == CustomField.FieldDataType.URL:
+            URLValidator()(text)
+            return text
+        # value_text is a CharField(max_length=128)
+        return text[:128]
+    except (TypeError, ValueError, ValidationError):
+        return None
+
+
+def apply_custom_field_suggestions(
+    document: Document,
+    suggestions_map: dict,
+    *,
+    overwrite: bool,
+    logging_group=None,
+) -> list[str]:
+    """
+    Write custom field values from AI suggestions onto the document.
+
+    Fields the AI did not suggest, values that do not fit the field type and
+    document-link fields are skipped. Existing values are only replaced when
+    overwrite is set. Returns the names of the fields that were written.
+    """
+    updated: list[str] = []
+    fields = {
+        field.name: field
+        for field in CustomField.objects.exclude(
+            data_type=CustomField.FieldDataType.DOCUMENTLINK,
+        )
+    }
+    for name, raw_value in suggestions_map.items():
+        field = fields.get(name)
+        if field is None:
+            logger.debug(
+                "Ignoring AI custom field suggestion for unknown field '%s'",
+                name,
+                extra={"group": logging_group},
+            )
+            continue
+        value = cast_custom_field_value(field, raw_value)
+        if value is None:
+            logger.debug(
+                "Ignoring AI suggestion %r for custom field '%s': does not "
+                "match the field type",
+                raw_value,
+                name,
+                extra={"group": logging_group},
+            )
+            continue
+        instance = CustomFieldInstance.objects.filter(
+            document=document,
+            field=field,
+        ).first()
+        if instance is not None and instance.value is not None and not overwrite:
+            continue
+        CustomFieldInstance.objects.update_or_create(
+            document=document,
+            field=field,
+            defaults={
+                CustomFieldInstance.get_value_field_name(field.data_type): value,
+            },
+        )
+        logger.info(
+            "Set custom field '%s' from AI suggestion on document %s",
+            name,
+            document.pk,
+            extra={"group": logging_group},
+        )
+        updated.append(name)
+    return updated
+
+
 def apply_ai_suggestions_to_document(
     action: WorkflowAction,
     document: Document,
@@ -156,6 +288,7 @@ def apply_ai_suggestions_to_document(
             document,
             owner,
             get_llm_output_language(ai_config, owner),
+            include_custom_fields=AISuggestionField.CUSTOM_FIELDS in selected,
         )
     except ValueError:
         # A bad AI config will not fix itself, so swallow it rather than
@@ -251,6 +384,16 @@ def apply_ai_suggestions_to_document(
             # Suggested tags are always added, so overwrite_existing
             # does not really apply here
             updated_fields.append("tags")
+
+    if AISuggestionField.CUSTOM_FIELDS in selected:
+        updated_fields.extend(
+            apply_custom_field_suggestions(
+                document,
+                suggestions.get("custom_fields") or {},
+                overwrite=overwrite,
+                logging_group=logging_group,
+            ),
+        )
 
     if updated_fields:
         # save fields and update modified (excluding m2m tags from update_fields)

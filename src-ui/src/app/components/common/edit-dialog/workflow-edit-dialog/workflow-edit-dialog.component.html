@@ -503,6 +503,18 @@
             ></pngx-input-switch>
           </div>
         </div>
+        <div class="row">
+          <div class="col-md-6">
+            <pngx-input-switch
+              [horizontal]="true"
+              i18n-title
+              title="Include custom fields"
+              formControlName="ai_include_custom_fields"
+              hint="Let the AI suggest values for the configured custom fields. Existing values are only changed when overwrite is enabled."
+              i18n-hint
+            ></pngx-input-switch>
+          </div>
+        </div>
       }
     }
   </div>

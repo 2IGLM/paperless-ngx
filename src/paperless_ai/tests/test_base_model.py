@@ -43,6 +43,7 @@ def test_document_classifier_schema_declared_defaults():
         "matched_storage_paths": [],
         "storage_path_ids": [],
         "dates": [],
+        "custom_fields": {},
     }
 
 
@@ -167,10 +168,15 @@ def test_document_classifier_schema_json_schema_is_self_contained():
 
     assert "$defs" not in schema
     assert "$ref" not in json.dumps(schema)
-    assert all(
-        field_schema.get("type") != "object"
-        for field_schema in schema["properties"].values()
-    )
+    for name, field_schema in schema["properties"].items():
+        if name == "custom_fields":
+            # A flat string-to-string map: no nesting and no references
+            assert field_schema.get("type") == "object"
+            assert field_schema.get("additionalProperties", {}).get("type") == (
+                "string"
+            )
+        else:
+            assert field_schema.get("type") != "object"
 
 
 def test_every_field_describes_itself_to_the_model():
@@ -365,6 +371,7 @@ def test_internal_suggestions_convert_to_names_only_model():
             new_names=["Finance/Utilities"],
         ),
         dates=["2026-08-30"],
+        custom_fields={"Status": "paid"},
     )
 
     model = classification_suggestions_to_model(suggestions)
@@ -387,4 +394,5 @@ def test_internal_suggestions_convert_to_names_only_model():
             new_names=["Finance/Utilities"],
         ),
         dates=["2026-08-30"],
+        custom_fields={"Status": "paid"},
     )

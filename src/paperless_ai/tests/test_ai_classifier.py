@@ -10,11 +10,13 @@ import pytest_mock
 from django.test import override_settings
 from guardian.shortcuts import remove_perm
 
+from documents.models import CustomField
 from documents.models import Document
 from documents.search import TantivyBackend
 from paperless.config import AIConfig
 from paperless_ai.ai_classifier import TAXONOMY_CANDIDATE_TOP_K
 from paperless_ai.ai_classifier import _fulltext_similar_documents
+from paperless_ai.ai_classifier import build_custom_fields_prompt_block
 from paperless_ai.ai_classifier import build_localization_prompt
 from paperless_ai.ai_classifier import build_prompt_with_rag
 from paperless_ai.ai_classifier import build_prompt_without_rag
@@ -77,6 +79,7 @@ NESTED_SUGGESTIONS = {
     "document_types": {"existing_ids": [], "new_names": ["report"]},
     "storage_paths": {"existing_ids": [], "new_names": ["Reports"]},
     "dates": ["2023-01-01"],
+    "custom_fields": {"Field1": "Value1"},
 }
 
 
@@ -124,6 +127,77 @@ def test_get_ai_document_classification_success(mock_run_llm_query, mock_documen
     assert "Write suggested titles" not in classification_prompt
     assert "Rewrite only the" in localization_prompt
     assert "Do not translate correspondents or dates" in localization_prompt
+
+
+@pytest.mark.django_db
+def test_build_custom_fields_prompt_block():
+    """
+    GIVEN:
+        - Custom fields of different types, including a document link
+    WHEN:
+        - The custom fields prompt block is built
+    THEN:
+        - Field names and types are listed, select options included
+        - Document link fields are excluded
+    """
+    CustomField.objects.create(
+        name="Status",
+        data_type=CustomField.FieldDataType.SELECT,
+        extra_data={
+            "select_options": [
+                {"id": "opt-paid", "label": "Paid"},
+                {"id": "opt-open", "label": "Open"},
+            ],
+        },
+    )
+    CustomField.objects.create(
+        name="Pages",
+        data_type=CustomField.FieldDataType.INT,
+    )
+    CustomField.objects.create(
+        name="Invoice link",
+        data_type=CustomField.FieldDataType.DOCUMENTLINK,
+    )
+
+    block = build_custom_fields_prompt_block()
+
+    assert '"Status" (select, choose exactly one of: "Paid", "Open")' in block
+    assert '"Pages" (whole number)' in block
+    assert "Invoice link" not in block
+
+
+@pytest.mark.django_db
+@patch("paperless_ai.client.AIClient.run_llm_query")
+@patch("paperless_ai.ai_classifier.build_custom_fields_prompt_block")
+@override_settings(LLM_BACKEND="ollama", LLM_MODEL="some_model")
+def test_include_custom_fields_controls_prompt_block(
+    mock_block,
+    mock_run_llm_query,
+    mock_document,
+):
+    """
+    GIVEN:
+        - A classification call
+    WHEN:
+        - include_custom_fields is set or not
+    THEN:
+        - The custom fields block is added to the prompt only when set
+    """
+    mock_block.return_value = "CUSTOM FIELD BLOCK"
+    mock_run_llm_query.return_value = {**NESTED_SUGGESTIONS, "custom_fields": {}}
+
+    get_ai_document_classification(
+        mock_document,
+        include_custom_fields=True,
+    )
+    mock_block.assert_called_once()
+    assert "CUSTOM FIELD BLOCK" in mock_run_llm_query.call_args_list[0].args[0]
+
+    mock_block.reset_mock()
+    mock_run_llm_query.reset_mock()
+    get_ai_document_classification(mock_document)
+    mock_block.assert_not_called()
+    assert "CUSTOM FIELD BLOCK" not in mock_run_llm_query.call_args_list[0].args[0]
 
 
 @pytest.mark.django_db
@@ -321,6 +395,7 @@ def test_build_localization_prompt_preserves_unicode_characters():
             "document_types": {"existing_ids": [], "new_names": []},
             "storage_paths": {"existing_ids": [], "new_names": []},
             "dates": [],
+            "custom_fields": {},
         },
         output_language="de-de",
     )

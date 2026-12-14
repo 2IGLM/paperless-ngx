@@ -166,6 +166,15 @@ class DocumentClassifierSchema(BaseModel):
             "document was issued."
         ),
     )
+    custom_fields: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Suggested values for the custom fields listed in the prompt, "
+            "keyed by the exact field name. Only include a field when the "
+            "prompt listed it; omit fields whose value cannot be determined "
+            "from the document."
+        ),
+    )
 
     @field_validator(
         "title",
@@ -205,6 +214,7 @@ class ClassificationSuggestions(TypedDict):
     document_types: TaxonomyChoiceDict
     storage_paths: TaxonomyChoiceDict
     dates: list[str]
+    custom_fields: dict[str, str]
 
 
 def model_to_classification_suggestions(
@@ -270,6 +280,7 @@ def model_to_classification_suggestions(
             "storage_paths",
         ),
         dates=model.dates,
+        custom_fields=model.custom_fields,
     )
 
 
@@ -292,4 +303,5 @@ def classification_suggestions_to_model(
         matched_storage_paths=[],
         storage_path_ids=[],
         dates=suggestions["dates"],
+        custom_fields=suggestions["custom_fields"],
     )
