@@ -458,6 +458,11 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
                 "llm_model": serializers.CharField(required=False),
                 "llm_api_key": serializers.CharField(required=False),
                 "llm_endpoint": serializers.CharField(required=False),
+                "llm_request_timeout": serializers.IntegerField(required=False),
+                "llm_temperature": serializers.FloatField(required=False),
+                "llm_extra_params": serializers.DictField(required=False),
+                "llm_extra_instructions": serializers.CharField(required=False),
+                "deep": serializers.BooleanField(required=False),
             },
         ),
         responses={
@@ -479,7 +484,9 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
 
         With ``deep=true`` a minimal chat completion is generated instead of
         only listing models (for OpenAI-like backends) or checking the model
-        list (for Ollama).
+        list (for Ollama). The deep completion also uses the configured
+        temperature and extra parameters, so a bad parameter combination is
+        detected before it breaks document classification.
         """
         from paperless_ai.connection import LLMConnectionError
         from paperless_ai.connection import test_llm_connection
@@ -525,6 +532,8 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
                 timeout=timeout,
                 allow_internal=ai_config.llm_allow_internal_endpoints,
                 deep=bool(data.get("deep")),
+                temperature=_effective("llm_temperature"),
+                extra_params=_effective("llm_extra_params"),
             )
         except LLMConnectionError as exc:
             return Response({"success": False, "message": str(exc)})

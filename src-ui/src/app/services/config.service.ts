@@ -38,6 +38,8 @@ export class ConfigService {
     llm_api_key?: string
     llm_endpoint?: string
     llm_request_timeout?: number
+    llm_temperature?: number | null
+    llm_extra_params?: object | null
     deep?: boolean
   }): Observable<LLMConnectionTestResult> {
     return this.http

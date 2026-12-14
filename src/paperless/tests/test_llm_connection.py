@@ -132,6 +132,26 @@ class TestLLMConnectionEndpoint(DirectoriesMixin, APITestCase):
         self.assertTrue(mock_test.call_args.kwargs["deep"])
 
     @patch("paperless_ai.connection.test_llm_connection")
+    def test_connection_forwards_temperature_and_extra_params(self, mock_test) -> None:
+        mock_test.return_value = "Connected."
+        config = ApplicationConfiguration.objects.get_or_create()[0]
+        config.llm_backend = LLMBackend.OPENAI_LIKE
+        config.llm_temperature = 0.3
+        config.llm_extra_params = {"top_p": 0.5}
+        config.save()
+
+        response = self.client.post(
+            self.ENDPOINT,
+            {"llm_backend": LLMBackend.OPENAI_LIKE},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        call_kwargs = mock_test.call_args.kwargs
+        self.assertEqual(call_kwargs["temperature"], 0.3)
+        self.assertEqual(call_kwargs["extra_params"], {"top_p": 0.5})
+
+    @patch("paperless_ai.connection.test_llm_connection")
     def test_connection_timeout_override(self, mock_test) -> None:
         mock_test.return_value = "Connected."
         response = self.client.post(

@@ -89,6 +89,51 @@ class TestLLMConnection(TestCase):
             )
         self.assertIn("Successfully sent", message)
 
+    @patch("paperless_ai.connection.validate_outbound_http_url")
+    @patch("paperless_ai.connection.PinnedHostHTTPTransport")
+    @patch("ollama.Client.list")
+    def test_ollama_deep_test_passes_temperature_and_extra_params(
+        self,
+        mock_list,
+        mock_transport,
+        mock_validate,
+    ) -> None:
+        mock_client = Mock()
+        mock_client.list.return_value = Mock(models=[Mock(model="llama3.1")])
+
+        with patch("ollama.Client", return_value=mock_client):
+            connection.test_llm_connection(
+                backend=LLMBackend.OLLAMA,
+                model="llama3.1",
+                deep=True,
+                temperature=0.3,
+                extra_params={"top_p": 0.5},
+            )
+        kwargs = mock_client.chat.call_args.kwargs
+        self.assertEqual(kwargs["options"], {"temperature": 0.3})
+        self.assertEqual(kwargs["top_p"], 0.5)
+
+    @patch("paperless_ai.connection.create_pinned_httpx_client")
+    @patch("openai.OpenAI")
+    def test_openai_like_deep_test_passes_temperature_and_extra_params(
+        self,
+        mock_openai,
+        mock_create_client,
+    ) -> None:
+        mock_client = Mock()
+        mock_client.chat.completions.create.return_value = Mock()
+
+        with patch("openai.OpenAI", return_value=mock_client):
+            connection.test_llm_connection(
+                backend=LLMBackend.OPENAI_LIKE,
+                model="gpt-4",
+                temperature=0.3,
+                extra_params={"top_p": 0.5},
+            )
+        kwargs = mock_client.chat.completions.create.call_args.kwargs
+        self.assertEqual(kwargs["temperature"], 0.3)
+        self.assertEqual(kwargs["top_p"], 0.5)
+
     @patch("paperless_ai.connection.create_pinned_httpx_client")
     @patch("openai.OpenAI")
     def test_openai_like_status_error(self, mock_openai, mock_create_client) -> None:
