@@ -90,10 +90,16 @@ class TestAITelemetryEndpoint(DirectoriesMixin, APITestCase):
         self.assertEqual(summary["avg_prompt_tokens"], 150.0)
         self.assertEqual(summary["max_completion_tokens"], 20)
 
+        # One row per distinct caller, no duplicates
+        self.assertEqual(
+            [row["caller"] for row in data["by_caller"]],
+            ["chat", "classification_ui"],
+        )
         callers = {row["caller"]: row for row in data["by_caller"]}
-        self.assertEqual(set(callers), {"chat", "classification_ui"})
         self.assertEqual(callers["chat"]["count"], 1)
         self.assertEqual(callers["classification_ui"]["count"], 2)
+        self.assertEqual(callers["classification_ui"]["sum_prompt_tokens"], 300)
+        self.assertEqual(callers["classification_ui"]["sum_completion_tokens"], 30)
 
         self.assertEqual(len(data["series"]), 1)
         self.assertEqual(data["series"][0]["count"], 3)

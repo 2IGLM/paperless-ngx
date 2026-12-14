@@ -939,9 +939,11 @@ class AITelemetryView(APIView):
                 avg_prompt_tokens=Avg("prompt_tokens"),
                 min_prompt_tokens=Min("prompt_tokens"),
                 max_prompt_tokens=Max("prompt_tokens"),
+                sum_prompt_tokens=Sum("prompt_tokens"),
                 avg_completion_tokens=Avg("completion_tokens"),
                 min_completion_tokens=Min("completion_tokens"),
                 max_completion_tokens=Max("completion_tokens"),
+                sum_completion_tokens=Sum("completion_tokens"),
             )
             agg["error_count"] = agg["count"] - (agg["success_count"] or 0)
             return {
@@ -951,9 +953,16 @@ class AITelemetryView(APIView):
 
         summary = _stats(queryset)
 
+        # .values("caller") alone yields one row per record, so select the
+        # distinct caller values explicitly before aggregating per caller.
         by_caller = [
-            {"caller": row["caller"], **_stats(queryset.filter(caller=row["caller"]))}
-            for row in queryset.values("caller").order_by("caller")
+            {"caller": caller, **_stats(queryset.filter(caller=caller))}
+            for caller in queryset.order_by("caller")
+            .values_list(
+                "caller",
+                flat=True,
+            )
+            .distinct()
         ]
 
         trunc = TruncWeek if interval == "week" else TruncDay

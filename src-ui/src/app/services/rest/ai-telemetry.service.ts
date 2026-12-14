@@ -13,9 +13,11 @@ export interface AITelemetryStats {
   avg_prompt_tokens: number | null
   min_prompt_tokens: number | null
   max_prompt_tokens: number | null
+  sum_prompt_tokens: number | null
   avg_completion_tokens: number | null
   min_completion_tokens: number | null
   max_completion_tokens: number | null
+  sum_completion_tokens: number | null
 }
 
 export interface AITelemetryByCaller extends AITelemetryStats {

@@ -21,10 +21,8 @@
             <div class="text-muted small" i18n>Requests</div>
             <div class="fs-4 fw-semibold">{{ data.summary.count }}</div>
             <div class="small text-muted">
-              <span class="text-success">{{ data.summary.success_count }}</span>
-              <ng-container i18n>ok</ng-container> &middot;
-              <span class="text-danger">{{ data.summary.error_count }}</span>
-              <ng-container i18n>errors</ng-container>
+              <span class="text-success">{{ data.summary.success_count }}</span>&nbsp;<ng-container i18n>ok</ng-container> &middot;
+              <span class="text-danger">{{ data.summary.error_count }}</span>&nbsp;<ng-container i18n>errors</ng-container>
             </div>
           </div>
         </div>
@@ -32,10 +30,11 @@
       <div class="col">
         <div class="card h-100">
           <div class="card-body">
-            <div class="text-muted small" i18n>Response time (avg / min / max)</div>
+            <div class="text-muted small" i18n>Response time (avg)</div>
             <div class="fs-4 fw-semibold">{{ data.summary.avg_duration_ms ?? '&ndash;' }} ms</div>
             <div class="small text-muted">
-              {{ data.summary.min_duration_ms ?? '&ndash;' }} / {{ data.summary.max_duration_ms ?? '&ndash;' }}
+              <ng-container i18n>min</ng-container> {{ data.summary.min_duration_ms ?? '&ndash;' }} &middot;
+              <ng-container i18n>max</ng-container> {{ data.summary.max_duration_ms ?? '&ndash;' }}
             </div>
           </div>
         </div>
@@ -85,9 +84,9 @@
             }
           </div>
           <div class="small text-muted">
-            <span class="legend-swatch legend-swatch-prompt"></span> <ng-container i18n>Sent</ng-container>
+            <span class="legend-swatch legend-swatch-prompt"></span>&nbsp;<ng-container i18n>Sent</ng-container>
             &nbsp;&nbsp;
-            <span class="legend-swatch legend-swatch-completion"></span> <ng-container i18n>Generated</ng-container>
+            <span class="legend-swatch legend-swatch-completion"></span>&nbsp;<ng-container i18n>Generated</ng-container>
           </div>
         }
       </div>
@@ -110,6 +109,8 @@
                   <th class="text-end" i18n>Avg response (ms)</th>
                   <th class="text-end" i18n>Avg tokens sent</th>
                   <th class="text-end" i18n>Avg tokens generated</th>
+                  <th class="text-end" i18n>Tokens sent (total)</th>
+                  <th class="text-end" i18n>Tokens generated (total)</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,6 +122,8 @@
                     <td class="text-end">{{ row.avg_duration_ms ?? '&ndash;' }}</td>
                     <td class="text-end">{{ row.avg_prompt_tokens ?? '&ndash;' }}</td>
                     <td class="text-end">{{ row.avg_completion_tokens ?? '&ndash;' }}</td>
+                    <td class="text-end">{{ row.sum_prompt_tokens ?? '&ndash;' }}</td>
+                    <td class="text-end">{{ row.sum_completion_tokens ?? '&ndash;' }}</td>
                   </tr>
                 }
               </tbody>
