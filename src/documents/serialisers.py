@@ -3175,6 +3175,8 @@ class WorkflowTriggerSerializer(serializers.ModelSerializer[WorkflowTrigger]):
             "filter_has_not_document_types",
             "filter_has_any_storage_paths",
             "filter_has_not_storage_paths",
+            "filter_has_owners",
+            "filter_has_not_owners",
             "filter_has_correspondent",
             "filter_has_document_type",
             "filter_has_storage_path",
@@ -3410,7 +3412,7 @@ class WorkflowActionSerializer(serializers.ModelSerializer[WorkflowAction]):
 
 
 class WorkflowSerializer(serializers.ModelSerializer[Workflow]):
-    order = serializers.IntegerField(required=False)
+    order = serializers.IntegerField(required=False, allow_null=True)
 
     triggers = WorkflowTriggerSerializer(many=True)
     actions = WorkflowActionSerializer(many=True)
@@ -3428,6 +3430,12 @@ class WorkflowSerializer(serializers.ModelSerializer[Workflow]):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+
+        # The UI sends order: null when the sort order field was left
+        # untouched; drop it so the model default (create) or the existing
+        # value (update) applies instead of writing NULL.
+        if attrs.get("order", serializers.empty) is None:
+            attrs.pop("order", None)
 
         if "actions" in attrs:
             has_remote_ocr_action = any(
@@ -3526,6 +3534,8 @@ class WorkflowSerializer(serializers.ModelSerializer[Workflow]):
                     "filter_has_not_storage_paths",
                     None,
                 )
+                filter_has_owners = trigger.pop("filter_has_owners", None)
+                filter_has_not_owners = trigger.pop("filter_has_not_owners", None)
                 # Convert sources to strings to handle django-multiselectfield v1.0 changes
                 WorkflowTriggerSerializer.normalize_workflow_trigger_sources(trigger)
                 trigger_instance, _ = WorkflowTrigger.objects.update_or_create(
@@ -3562,6 +3572,10 @@ class WorkflowSerializer(serializers.ModelSerializer[Workflow]):
                     trigger_instance.filter_has_not_storage_paths.set(
                         filter_has_not_storage_paths,
                     )
+                if filter_has_owners is not None:
+                    trigger_instance.filter_has_owners.set(filter_has_owners)
+                if filter_has_not_owners is not None:
+                    trigger_instance.filter_has_not_owners.set(filter_has_not_owners)
                 set_triggers.append(trigger_instance)
 
         if actions is not None and actions is not serializers.empty:

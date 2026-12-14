@@ -236,6 +236,39 @@ class TestApiWorkflows(DirectoriesMixin, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Workflow.objects.count(), 2)
 
+    def test_api_create_workflow_null_order(self) -> None:
+        """
+        GIVEN:
+            - API request to create a workflow with order explicitly set to null
+              (the UI sends this when the sort order field is left untouched)
+        WHEN:
+            - API is called
+        THEN:
+            - Workflow is created with the default order of 0
+        """
+        response = self.client.post(
+            self.ENDPOINT,
+            json.dumps(
+                {
+                    "name": "Workflow Null Order",
+                    "order": None,
+                    "triggers": [
+                        {
+                            "sources": [DocumentSource.ApiUpload],
+                            "type": WorkflowTrigger.WorkflowTriggerType.CONSUMPTION,
+                            "filter_filename": "*",
+                        },
+                    ],
+                    "actions": [],
+                },
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        workflow = Workflow.objects.get(name="Workflow Null Order")
+        self.assertEqual(workflow.order, 0)
+
     def test_api_create_workflow_ignores_nested_action_id(self) -> None:
         """
         GIVEN:
@@ -310,6 +343,8 @@ class TestApiWorkflows(DirectoriesMixin, APITestCase):
                             "filter_has_not_document_types": [self.dt2.id],
                             "filter_has_any_storage_paths": [self.sp.id],
                             "filter_has_not_storage_paths": [self.sp2.id],
+                            "filter_has_owners": [self.user2.id],
+                            "filter_has_not_owners": [self.user3.id],
                             "filter_custom_field_query": json.dumps(
                                 [
                                     "AND",
@@ -393,6 +428,14 @@ class TestApiWorkflows(DirectoriesMixin, APITestCase):
         self.assertSetEqual(
             set(trigger.filter_has_not_storage_paths.values_list("id", flat=True)),
             {self.sp2.id},
+        )
+        self.assertSetEqual(
+            set(trigger.filter_has_owners.values_list("id", flat=True)),
+            {self.user2.id},
+        )
+        self.assertSetEqual(
+            set(trigger.filter_has_not_owners.values_list("id", flat=True)),
+            {self.user3.id},
         )
         self.assertEqual(
             trigger.filter_custom_field_query,
@@ -958,6 +1001,8 @@ class TestApiWorkflows(DirectoriesMixin, APITestCase):
                             "filter_has_not_document_types": [self.dt2.id],
                             "filter_has_any_storage_paths": [self.sp.id],
                             "filter_has_not_storage_paths": [self.sp2.id],
+                            "filter_has_owners": [self.user2.id],
+                            "filter_has_not_owners": [self.user3.id],
                             "filter_custom_field_query": json.dumps(
                                 ["AND", [[self.cf1.id, "exact", "value"]]],
                             ),
@@ -990,6 +1035,8 @@ class TestApiWorkflows(DirectoriesMixin, APITestCase):
         self.assertEqual(trigger.filter_has_not_document_types.first(), self.dt2)
         self.assertEqual(trigger.filter_has_any_storage_paths.first(), self.sp)
         self.assertEqual(trigger.filter_has_not_storage_paths.first(), self.sp2)
+        self.assertEqual(trigger.filter_has_owners.first(), self.user2)
+        self.assertEqual(trigger.filter_has_not_owners.first(), self.user3)
         self.assertEqual(
             trigger.filter_custom_field_query,
             json.dumps(["AND", [[self.cf1.id, "exact", "value"]]]),

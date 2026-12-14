@@ -807,6 +807,13 @@ describe('WorkflowEditDialogComponent', () => {
     expect(formValues.triggers[0].filter_has_not_document_types).toEqual([14])
     expect(formValues.triggers[0].filter_has_any_storage_paths).toEqual([18])
     expect(formValues.triggers[0].filter_has_not_storage_paths).toEqual([15])
+    setFilter(TriggerFilterType.OwnerAny, 19)
+    setFilter(TriggerFilterType.OwnerNot, 16)
+
+    const formValuesOwners = component['getFormValues']()
+
+    expect(formValuesOwners.triggers[0].filter_has_owners).toEqual([19])
+    expect(formValuesOwners.triggers[0].filter_has_not_owners).toEqual([16])
   })
 
   it('should reuse filter type options and update disabled state', () => {
@@ -935,6 +942,8 @@ describe('WorkflowEditDialogComponent', () => {
       filter_has_not_document_types: [],
       filter_has_any_storage_paths: [],
       filter_has_not_storage_paths: [],
+      filter_has_owners: [],
+      filter_has_not_owners: [],
       filter_has_correspondent: null,
       filter_has_document_type: null,
       filter_has_storage_path: null,
@@ -1000,6 +1009,8 @@ describe('WorkflowEditDialogComponent', () => {
     trigger.filter_has_storage_path = 9 as any
     trigger.filter_has_any_storage_paths = [12] as any
     trigger.filter_has_not_storage_paths = [10] as any
+    trigger.filter_has_owners = [20] as any
+    trigger.filter_has_not_owners = [21] as any
     trigger.filter_custom_field_query = JSON.stringify([
       'AND',
       [[1, 'exact', 'value']],
@@ -1009,8 +1020,8 @@ describe('WorkflowEditDialogComponent', () => {
     component.ngOnInit()
     const triggerGroup = component.triggerFields.at(0) as FormGroup
     const filters = component.getFiltersFormArray(triggerGroup)
-    expect(filters).toHaveLength(13)
-    const customFieldFilter = filters.at(12) as FormGroup
+    expect(filters).toHaveLength(15)
+    const customFieldFilter = filters.at(14) as FormGroup
     expect(customFieldFilter.get('type').value).toBe(
       TriggerFilterType.CustomFieldQuery
     )

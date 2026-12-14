@@ -1496,6 +1496,72 @@ class TestWorkflows(
         self.assertFalse(matched)
         self.assertIn("storage path", reason)
 
+    def test_document_added_owner_filters(self) -> None:
+        trigger = WorkflowTrigger.objects.create(
+            type=WorkflowTrigger.WorkflowTriggerType.DOCUMENT_ADDED,
+        )
+        trigger.filter_has_owners.set([self.user2, self.user3])
+
+        matching_doc = Document.objects.create(
+            title="owner match",
+            owner=self.user2,
+            original_filename="owner-match.pdf",
+            checksum="checksum-owner-match",
+        )
+        matched, reason = existing_document_matches_workflow(matching_doc, trigger)
+        self.assertTrue(matched)
+        self.assertIsNone(reason)
+
+        other_owner = Document.objects.create(
+            title="owner not listed",
+            owner=None,
+            original_filename="owner-none.pdf",
+            checksum="checksum-owner-none",
+        )
+        matched, reason = existing_document_matches_workflow(other_owner, trigger)
+        self.assertFalse(matched)
+        self.assertIn("owner", reason)
+
+    def test_document_added_excluded_owners(self) -> None:
+        trigger = WorkflowTrigger.objects.create(
+            type=WorkflowTrigger.WorkflowTriggerType.DOCUMENT_ADDED,
+        )
+        trigger.filter_has_not_owners.set([self.user3])
+
+        matching_doc = Document.objects.create(
+            title="owner allowed",
+            owner=self.user2,
+            original_filename="owner-allowed.pdf",
+            checksum="checksum-owner-allowed",
+        )
+        matched, reason = existing_document_matches_workflow(matching_doc, trigger)
+        self.assertTrue(matched)
+        self.assertIsNone(reason)
+
+        excluded_owner = Document.objects.create(
+            title="owner excluded",
+            owner=self.user3,
+            original_filename="owner-excluded.pdf",
+            checksum="checksum-owner-excluded",
+        )
+        matched, reason = existing_document_matches_workflow(
+            excluded_owner,
+            trigger,
+        )
+        self.assertFalse(matched)
+        self.assertIn("excluded", reason)
+
+        # Unowned documents are not excluded by the owner filter
+        unowned_doc = Document.objects.create(
+            title="no owner",
+            owner=None,
+            original_filename="owner-none-2.pdf",
+            checksum="checksum-owner-none-2",
+        )
+        matched, reason = existing_document_matches_workflow(unowned_doc, trigger)
+        self.assertTrue(matched)
+        self.assertIsNone(reason)
+
     def test_document_added_custom_field_query_no_match(self) -> None:
         trigger = WorkflowTrigger.objects.create(
             type=WorkflowTrigger.WorkflowTriggerType.DOCUMENT_ADDED,

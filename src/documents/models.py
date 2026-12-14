@@ -1725,6 +1725,20 @@ class WorkflowTrigger(models.Model):
         verbose_name=_("does not have these storage path(s)"),
     )
 
+    filter_has_owners = models.ManyToManyField(
+        "auth.User",
+        blank=True,
+        related_name="workflowtriggers_has_owner",
+        verbose_name=_("has one of these owner(s)"),
+    )
+
+    filter_has_not_owners = models.ManyToManyField(
+        "auth.User",
+        blank=True,
+        related_name="workflowtriggers_has_not_owner",
+        verbose_name=_("does not have these owner(s)"),
+    )
+
     filter_custom_field_query = models.TextField(
         _("filter custom field query"),
         null=True,

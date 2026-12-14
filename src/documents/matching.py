@@ -373,6 +373,27 @@ def existing_document_matches_workflow(
             f"Document content matching settings for algorithm '{trigger.matching_algorithm}' did not match",
         )
 
+    # Document owner vs trigger owner filters
+    if (
+        trigger.filter_has_owners.exists()
+        and document.owner_id not in set(
+            trigger.filter_has_owners.values_list("id", flat=True),
+        )
+    ):
+        return (
+            False,
+            f"Document owner {document.owner} is not one of {list(trigger.filter_has_owners.all())}",
+        )
+
+    if (
+        document.owner_id
+        and trigger.filter_has_not_owners.filter(id=document.owner_id).exists()
+    ):
+        return (
+            False,
+            f"Document owner {document.owner} is excluded by {list(trigger.filter_has_not_owners.all())}",
+        )
+
     # Check if any tag filters exist to determine if we need to load document tags
     trigger_has_tags_qs = trigger.filter_has_tags.all()
     trigger_has_all_tags_qs = trigger.filter_has_all_tags.all()
@@ -659,6 +680,14 @@ def prefilter_documents_by_workflowtrigger(
             storage_path__in=trigger.filter_has_not_storage_paths.all(),
         )
 
+    if trigger.filter_has_owners.exists():
+        documents = documents.filter(owner__in=trigger.filter_has_owners.all())
+
+    if trigger.filter_has_not_owners.exists():
+        documents = documents.exclude(
+            owner__in=trigger.filter_has_not_owners.all(),
+        )
+
     # Custom Field & Filename Filtering
 
     if trigger.filter_custom_field_query:
@@ -711,6 +740,8 @@ def document_matches_workflow(
             "filter_has_not_correspondents",
             "filter_has_any_storage_paths",
             "filter_has_not_storage_paths",
+            "filter_has_owners",
+            "filter_has_not_owners",
         )
     )
 

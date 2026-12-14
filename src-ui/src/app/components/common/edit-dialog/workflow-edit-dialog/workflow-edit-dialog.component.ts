@@ -204,6 +204,8 @@ export enum TriggerFilterType {
   StoragePathAny = 'storage_path_any',
   StoragePathIs = 'storage_path_is',
   StoragePathNot = 'storage_path_not',
+  OwnerAny = 'owner_any',
+  OwnerNot = 'owner_not',
   CustomFieldQuery = 'custom_field_query',
 }
 
@@ -213,7 +215,7 @@ interface TriggerFilterDefinition {
   inputType: 'tags' | 'select' | 'customFieldQuery'
   allowMultipleEntries: boolean
   allowMultipleValues: boolean
-  selectItems?: 'correspondents' | 'documentTypes' | 'storagePaths'
+  selectItems?: 'correspondents' | 'documentTypes' | 'storagePaths' | 'users'
   disabled?: boolean
 }
 
@@ -231,6 +233,8 @@ type TriggerFilterAggregate = {
   filter_has_not_document_types: number[]
   filter_has_any_storage_paths: number[]
   filter_has_not_storage_paths: number[]
+  filter_has_owners: number[]
+  filter_has_not_owners: number[]
   filter_has_correspondent: number | null
   filter_has_document_type: number | null
   filter_has_storage_path: number | null
@@ -346,6 +350,22 @@ const TRIGGER_FILTER_DEFINITIONS: TriggerFilterDefinition[] = [
     allowMultipleEntries: false,
     allowMultipleValues: true,
     selectItems: 'storagePaths',
+  },
+  {
+    id: TriggerFilterType.OwnerAny,
+    name: $localize`Has one of these owners`,
+    inputType: 'select',
+    allowMultipleEntries: false,
+    allowMultipleValues: true,
+    selectItems: 'users',
+  },
+  {
+    id: TriggerFilterType.OwnerNot,
+    name: $localize`Does not have these owners`,
+    inputType: 'select',
+    allowMultipleEntries: false,
+    allowMultipleValues: true,
+    selectItems: 'users',
   },
   {
     id: TriggerFilterType.CustomFieldQuery,
@@ -465,6 +485,24 @@ const FILTER_HANDLERS: Record<TriggerFilterType, FilterHandler> = {
         : [values]
     },
     extract: (trigger) => trigger.filter_has_not_storage_paths,
+    hasValue: (value) => Array.isArray(value) && value.length > 0,
+  },
+  [TriggerFilterType.OwnerAny]: {
+    apply: (aggregate, values) => {
+      aggregate.filter_has_owners = Array.isArray(values)
+        ? [...values]
+        : [values]
+    },
+    extract: (trigger) => trigger.filter_has_owners,
+    hasValue: (value) => Array.isArray(value) && value.length > 0,
+  },
+  [TriggerFilterType.OwnerNot]: {
+    apply: (aggregate, values) => {
+      aggregate.filter_has_not_owners = Array.isArray(values)
+        ? [...values]
+        : [values]
+    },
+    extract: (trigger) => trigger.filter_has_not_owners,
     hasValue: (value) => Array.isArray(value) && value.length > 0,
   },
   [TriggerFilterType.CustomFieldQuery]: {
@@ -603,7 +641,7 @@ export class WorkflowEditDialogComponent
   getForm(): FormGroup {
     return new FormGroup({
       name: new FormControl(null),
-      order: new FormControl(null),
+      order: new FormControl(0),
       enabled: new FormControl(true),
       triggers: new FormArray([]),
       actions: new FormArray([]),
@@ -817,6 +855,8 @@ export class WorkflowEditDialogComponent
             filter_has_not_document_types: [],
             filter_has_any_storage_paths: [],
             filter_has_not_storage_paths: [],
+            filter_has_owners: [],
+            filter_has_not_owners: [],
             filter_has_correspondent: null,
             filter_has_document_type: null,
             filter_has_storage_path: null,
@@ -854,6 +894,8 @@ export class WorkflowEditDialogComponent
             aggregate.filter_has_any_storage_paths
           trigger.filter_has_not_storage_paths =
             aggregate.filter_has_not_storage_paths
+          trigger.filter_has_owners = aggregate.filter_has_owners
+          trigger.filter_has_not_owners = aggregate.filter_has_not_owners
           trigger.filter_has_correspondent =
             aggregate.filter_has_correspondent ?? null
           trigger.filter_has_document_type =
@@ -1040,6 +1082,8 @@ export class WorkflowEditDialogComponent
       case TriggerFilterType.DocumentTypeNot:
       case TriggerFilterType.StoragePathAny:
       case TriggerFilterType.StoragePathNot:
+      case TriggerFilterType.OwnerAny:
+      case TriggerFilterType.OwnerNot:
         return true
       default:
         return false
@@ -1063,6 +1107,8 @@ export class WorkflowEditDialogComponent
         return this.documentTypes()
       case 'storagePaths':
         return this.storagePaths()
+      case 'users':
+        return this.users ?? []
       default:
         return []
     }
@@ -1384,6 +1430,8 @@ export class WorkflowEditDialogComponent
       filter_has_not_document_types: [],
       filter_has_any_storage_paths: [],
       filter_has_not_storage_paths: [],
+      filter_has_owners: [],
+      filter_has_not_owners: [],
       filter_custom_field_query: null,
       filter_has_correspondent: null,
       filter_has_document_type: null,

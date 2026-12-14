@@ -5494,6 +5494,8 @@ class WorkflowViewSet(ModelViewSet[Workflow]):
                     "filter_has_not_document_types",
                     "filter_has_any_storage_paths",
                     "filter_has_not_storage_paths",
+                    "filter_has_owners",
+                    "filter_has_not_owners",
                 ),
             ),
             Prefetch(

@@ -231,6 +231,7 @@
                           [items]="getFilterSelectItems(filter.get('type').value)"
                           [allowNull]="true"
                           [multiple]="isSelectMultiple(filter.get('type').value)"
+                          [bindLabel]="filter.get('type').value === TriggerFilterType.OwnerAny || filter.get('type').value === TriggerFilterType.OwnerNot ? 'username' : 'name'"
                           formControlName="values"
                         ></pngx-input-select>
                       }
