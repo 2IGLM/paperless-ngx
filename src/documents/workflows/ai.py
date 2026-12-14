@@ -20,6 +20,7 @@ from documents.models import Tag
 from documents.models import WorkflowAction
 from documents.validators import monetary_validator
 from paperless.config import AIConfig
+from paperless.models import AICallLog
 from paperless_ai.ai_classifier import get_ai_document_classification
 from paperless_ai.ai_classifier import get_llm_output_language
 from paperless_ai.matching import extract_unmatched_names
@@ -289,6 +290,7 @@ def apply_ai_suggestions_to_document(
             owner,
             get_llm_output_language(ai_config, owner),
             include_custom_fields=AISuggestionField.CUSTOM_FIELDS in selected,
+            telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_WORKFLOW,
         )
     except ValueError:
         # A bad AI config will not fix itself, so swallow it rather than

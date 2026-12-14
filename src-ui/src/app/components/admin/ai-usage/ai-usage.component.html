@@ -1,0 +1,145 @@
+<pngx-page-header title="AI Usage" subTitle="Usage telemetry for AI/LLM calls">
+  <div class="btn-group btn-group-sm" role="group" aria-label="Time period">
+    <button type="button" class="btn btn-outline-secondary" [class.active]="period() === 'day'" (click)="setPeriod('day')" i18n>Last day</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="period() === 'week'" (click)="setPeriod('week')" i18n>Last week</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="period() === 'month'" (click)="setPeriod('month')" i18n>Last 30 days</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="period() === 'all'" (click)="setPeriod('all')" i18n>All time</button>
+  </div>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Chart interval">
+    <button type="button" class="btn btn-outline-secondary" [class.active]="interval() === 'day'" (click)="setInterval('day')" i18n>By day</button>
+    <button type="button" class="btn btn-outline-secondary" [class.active]="interval() === 'week'" (click)="setInterval('week')" i18n>By week</button>
+  </div>
+</pngx-page-header>
+
+<div class="container-fluid pb-3">
+  @if (telemetry(); as data) {
+    <!-- Summary cards -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
+      <div class="col">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="text-muted small" i18n>Requests</div>
+            <div class="fs-4 fw-semibold">{{ data.summary.count }}</div>
+            <div class="small text-muted">
+              <span class="text-success">{{ data.summary.success_count }}</span>
+              <ng-container i18n>ok</ng-container> &middot;
+              <span class="text-danger">{{ data.summary.error_count }}</span>
+              <ng-container i18n>errors</ng-container>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="text-muted small" i18n>Response time (avg / min / max)</div>
+            <div class="fs-4 fw-semibold">{{ data.summary.avg_duration_ms ?? '&ndash;' }} ms</div>
+            <div class="small text-muted">
+              {{ data.summary.min_duration_ms ?? '&ndash;' }} / {{ data.summary.max_duration_ms ?? '&ndash;' }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="text-muted small" i18n>Tokens sent (avg)</div>
+            <div class="fs-4 fw-semibold">{{ data.summary.avg_prompt_tokens ?? '&ndash;' }}</div>
+            <div class="small text-muted">
+              <ng-container i18n>min</ng-container> {{ data.summary.min_prompt_tokens ?? '&ndash;' }} &middot;
+              <ng-container i18n>max</ng-container> {{ data.summary.max_prompt_tokens ?? '&ndash;' }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="text-muted small" i18n>Tokens generated (avg)</div>
+            <div class="fs-4 fw-semibold">{{ data.summary.avg_completion_tokens ?? '&ndash;' }}</div>
+            <div class="small text-muted">
+              <ng-container i18n>min</ng-container> {{ data.summary.min_completion_tokens ?? '&ndash;' }} &middot;
+              <ng-container i18n>max</ng-container> {{ data.summary.max_completion_tokens ?? '&ndash;' }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Token usage over time -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h6 class="card-title" i18n>Tokens over time</h6>
+        @if (data.series.length === 0) {
+          <p class="text-muted mb-0" i18n>No AI calls recorded for this period.</p>
+        } @else {
+          <div class="chart" role="img" i18n-aria-label aria-label="Token usage chart">
+            @for (point of data.series; track point.date) {
+              <div class="chart-col" ngbTooltip="#tooltipTpl" [tooltipContext]="point">
+                <div class="chart-bars">
+                  <div class="chart-bar chart-bar-prompt" [style.height]="barWidth(point.prompt_tokens, seriesMaxTokens)"></div>
+                  <div class="chart-bar chart-bar-completion" [style.height]="barWidth(point.completion_tokens, seriesMaxTokens)"></div>
+                </div>
+                <div class="chart-label">{{ point.date }}</div>
+              </div>
+            }
+          </div>
+          <div class="small text-muted">
+            <span class="legend-swatch legend-swatch-prompt"></span> <ng-container i18n>Sent</ng-container>
+            &nbsp;&nbsp;
+            <span class="legend-swatch legend-swatch-completion"></span> <ng-container i18n>Generated</ng-container>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- By caller -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h6 class="card-title" i18n>By request type</h6>
+        @if (data.by_caller.length === 0) {
+          <p class="text-muted mb-0" i18n>No AI calls recorded for this period.</p>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th i18n>Type</th>
+                  <th class="text-end" i18n>Requests</th>
+                  <th class="text-end" i18n>Errors</th>
+                  <th class="text-end" i18n>Avg response (ms)</th>
+                  <th class="text-end" i18n>Avg tokens sent</th>
+                  <th class="text-end" i18n>Avg tokens generated</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of data.by_caller; track row.caller) {
+                  <tr>
+                    <td>{{ callerLabels[row.caller] ?? row.caller }}</td>
+                    <td class="text-end">{{ row.count }}</td>
+                    <td class="text-end" [class.text-danger]="row.error_count > 0">{{ row.error_count }}</td>
+                    <td class="text-end">{{ row.avg_duration_ms ?? '&ndash;' }}</td>
+                    <td class="text-end">{{ row.avg_prompt_tokens ?? '&ndash;' }}</td>
+                    <td class="text-end">{{ row.avg_completion_tokens ?? '&ndash;' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+
+    <p class="text-muted small" i18n>
+      Telemetry keeps metadata only (no prompts or document content) and is pruned automatically after {{ data.retention_days }} days.
+    </p>
+  } @else if (!loading()) {
+    <p class="text-muted" i18n>Could not load AI usage telemetry.</p>
+  }
+</div>
+
+<ng-template #tooltipTpl let-point>
+  {{ point.date }}: {{ point.count }} <ng-container i18n>calls</ng-container>,
+  {{ point.prompt_tokens ?? 0 }} <ng-container i18n>sent</ng-container>,
+  {{ point.completion_tokens ?? 0 }} <ng-container i18n>generated</ng-container>
+</ng-template>

@@ -1,3 +1,5 @@
+import datetime
+import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -523,6 +525,11 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
         else:
             timeout = ai_config.llm_request_timeout
 
+        from paperless.models import AICallLog
+        from paperless_ai.telemetry import record_ai_call
+
+        start = time.monotonic()
+        model = _effective("llm_model") or ""
         try:
             message = test_llm_connection(
                 backend=backend,
@@ -536,7 +543,23 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
                 extra_params=_effective("llm_extra_params"),
             )
         except LLMConnectionError as exc:
+            record_ai_call(
+                AICallLog.CallerChoices.CONNECTION_TEST,
+                backend=backend or "",
+                model=model,
+                duration_ms=int((time.monotonic() - start) * 1000),
+                success=False,
+                error_type="LLMConnectionError",
+                user=request.user,
+            )
             return Response({"success": False, "message": str(exc)})
+        record_ai_call(
+            AICallLog.CallerChoices.CONNECTION_TEST,
+            backend=backend or "",
+            model=model,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            user=request.user,
+        )
         return Response({"success": True, "message": message})
 
     @extend_schema(
@@ -843,6 +866,138 @@ class SocialAccountProvidersView(GenericAPIView[Any]):
             ]
 
         return Response(sorted(resp, key=lambda p: p["name"]))
+
+
+@extend_schema(
+    responses={
+        (200, "application/json"): inline_serializer(
+            "AITelemetryResponse",
+            {
+                "summary": serializers.DictField(),
+                "by_caller": serializers.ListField(child=serializers.DictField()),
+                "series": serializers.ListField(child=serializers.DictField()),
+                "retention_days": serializers.IntegerField(),
+            },
+        ),
+    },
+)
+class AITelemetryView(APIView):
+    """
+    Aggregated AI usage telemetry for administrators. Only metadata counts
+    are returned, never document content or prompts.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def _is_admin(self, user) -> bool:
+        return (
+            user is not None
+            and user.is_active
+            and (
+                getattr(user, "is_superuser", False) or getattr(user, "is_staff", False)
+            )
+        )
+
+    def get(self, request, *args, **kwargs):
+        if not self._is_admin(request.user):
+            return Response(status=403)
+
+        from django.conf import settings
+        from django.db.models import Avg
+        from django.db.models import Count
+        from django.db.models import Max
+        from django.db.models import Min
+        from django.db.models import Q
+        from django.db.models import Sum
+        from django.db.models.functions import TruncDay
+        from django.db.models.functions import TruncWeek
+        from django.utils import timezone
+
+        from paperless.models import AICallLog
+
+        success_q = Q(success=True)
+
+        period = request.query_params.get("period", "all")
+        interval = request.query_params.get("interval", "day")
+
+        queryset = AICallLog.objects.all()
+        now = timezone.now()
+        if period == "day":
+            queryset = queryset.filter(timestamp__gte=now - datetime.timedelta(days=1))
+        elif period == "week":
+            queryset = queryset.filter(timestamp__gte=now - datetime.timedelta(weeks=1))
+        elif period == "month":
+            queryset = queryset.filter(timestamp__gte=now - datetime.timedelta(days=30))
+
+        def _stats(qs):
+            agg = qs.aggregate(
+                count=Count("id"),
+                success_count=Count("id", filter=success_q),
+                avg_duration_ms=Avg("duration_ms"),
+                min_duration_ms=Min("duration_ms"),
+                max_duration_ms=Max("duration_ms"),
+                avg_prompt_tokens=Avg("prompt_tokens"),
+                min_prompt_tokens=Min("prompt_tokens"),
+                max_prompt_tokens=Max("prompt_tokens"),
+                avg_completion_tokens=Avg("completion_tokens"),
+                min_completion_tokens=Min("completion_tokens"),
+                max_completion_tokens=Max("completion_tokens"),
+            )
+            agg["error_count"] = agg["count"] - (agg["success_count"] or 0)
+            return {
+                key: round(value, 1) if isinstance(value, float) else value
+                for key, value in agg.items()
+            }
+
+        summary = _stats(queryset)
+
+        by_caller = [
+            {"caller": row["caller"], **_stats(queryset.filter(caller=row["caller"]))}
+            for row in queryset.values("caller").order_by("caller")
+        ]
+
+        trunc = TruncWeek if interval == "week" else TruncDay
+        series_rows = (
+            queryset.annotate(date=trunc("timestamp"))
+            .values("date")
+            .annotate(
+                count=Count("id"),
+                success_count=Count("id", filter=success_q),
+                avg_duration_ms=Avg("duration_ms"),
+                prompt_tokens=Sum("prompt_tokens"),
+                completion_tokens=Sum("completion_tokens"),
+            )
+            .order_by("date")
+        )
+        series = [
+            {
+                # Trunc* may yield a date or a datetime depending on backend
+                "date": (
+                    row["date"].date().isoformat()
+                    if hasattr(row["date"], "date")
+                    else str(row["date"])
+                ),
+                "count": row["count"],
+                "success_count": row["success_count"],
+                "avg_duration_ms": (
+                    round(row["avg_duration_ms"], 1)
+                    if row["avg_duration_ms"] is not None
+                    else None
+                ),
+                "prompt_tokens": row["prompt_tokens"],
+                "completion_tokens": row["completion_tokens"],
+            }
+            for row in series_rows
+        ]
+
+        return Response(
+            {
+                "summary": summary,
+                "by_caller": by_caller,
+                "series": series,
+                "retention_days": settings.AI_TELEMETRY_RETENTION_DAYS,
+            },
+        )
 
 
 @extend_schema(exclude=True)

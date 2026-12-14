@@ -270,6 +270,7 @@ from paperless.celery import app as celery_app
 from paperless.config import AIConfig
 from paperless.config import GeneralConfig
 from paperless.config import RemoteOCRConfig
+from paperless.models import AICallLog
 from paperless.models import ApplicationConfiguration
 from paperless.parsers.registry import get_parser_registry
 from paperless.parsers.remote import RemoteEngineConfig
@@ -1697,6 +1698,7 @@ class DocumentViewSet(
                     doc,
                     request.user,
                     output_language,
+                    telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_UI,
                 )
             except ValueError as exc:
                 logger.exception(
@@ -2603,6 +2605,7 @@ class ChatStreamingView(GenericAPIView[Any]):
                 documents=documents,
                 unrestricted=unrestricted,
                 output_language=output_language,
+                user=request.user,
             ),
             content_type="text/event-stream",
         )

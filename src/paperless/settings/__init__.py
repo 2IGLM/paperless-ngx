@@ -1283,3 +1283,10 @@ LLM_ALLOW_INTERNAL_ENDPOINTS = get_bool_from_env(
 )
 # JSON object passed straight through to the LLM backend's request body
 LLM_EXTRA_PARAMS = get_json_from_env("PAPERLESS_AI_LLM_EXTRA_PARAMS", {}, dict)
+# How long AI telemetry rows are kept; 0 disables cleanup entirely
+AI_TELEMETRY_RETENTION_DAYS = get_int_from_env(
+    "PAPERLESS_AI_TELEMETRY_RETENTION_DAYS",
+    120,
+)
+if AI_TELEMETRY_RETENTION_DAYS < 0:
+    raise ImproperlyConfigured("PAPERLESS_AI_TELEMETRY_RETENTION_DAYS must be >= 0")

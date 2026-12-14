@@ -2307,6 +2307,18 @@ models refuse tool calls on the chat completions API unless reasoning is off:
 
     Defaults to None.
 
+#### [`PAPERLESS_AI_TELEMETRY_RETENTION_DAYS=<int>`](#PAPERLESS_AI_TELEMETRY_RETENTION_DAYS) {#PAPERLESS_AI_TELEMETRY_RETENTION_DAYS}
+
+: How many days AI usage telemetry (request counts, token usage, response times per AI call) is kept. A daily scheduled task removes older entries. Only metadata is stored — never prompts, document content, or AI responses. Administrators can view the aggregated statistics under Admin → AI Usage.
+
+    Defaults to 120. Set to 0 to keep telemetry forever (no automatic cleanup).
+
+#### [`PAPERLESS_AI_TELEMETRY_CLEANUP_CRON=<cron expression>`](#PAPERLESS_AI_TELEMETRY_CLEANUP_CRON) {#PAPERLESS_AI_TELEMETRY_CLEANUP_CRON}
+
+: Configures when the telemetry cleanup task runs.
+
+    Defaults to `0 3 * * *`, once per day at 03:00.
+
 #### [`PAPERLESS_LLM_INDEX_TASK_CRON=<cron expression>`](#PAPERLESS_LLM_INDEX_TASK_CRON) {#PAPERLESS_LLM_INDEX_TASK_CRON}
 
 : Configures the schedule to update the AI embeddings of text content and metadata for all documents. Only performed if

@@ -301,6 +301,9 @@ def test_use_rag_if_configured(
             "correspondents": set(),
             "storage_paths": set(),
         },
+        caller=None,
+        document=mock_document,
+        user=None,
     )
 
 
