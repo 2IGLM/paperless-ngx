@@ -16,6 +16,7 @@ on:
       - feature/ai-custom-fields
       - feature/persist-formatted-filename-download
       - feature/ai-llm-advanced-settings
+      - feature/ai-telemetry
       - dev
 env:
   REGISTRY: ghcr.io
