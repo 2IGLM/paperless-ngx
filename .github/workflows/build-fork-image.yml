@@ -6,9 +6,7 @@
 #
 # Note: This file is fork-specific. It is triggered only by pushes to the
 # branches listed below or manually; an upstream PR would not trigger it.
-
 name: Build fork image (GHCR)
-
 on:
   workflow_dispatch:
   push:
@@ -18,10 +16,8 @@ on:
       - feature/ai-custom-fields
       - feature/persist-formatted-filename-download
       - dev
-
 env:
   REGISTRY: ghcr.io
-
 jobs:
   build:
     runs-on: ubuntu-latest
