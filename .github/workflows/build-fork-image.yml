@@ -15,6 +15,7 @@ on:
     branches:
       - feature/llm-connection-test
       - feature/workflow-owner-filters
+      - feature/ai-custom-fields
       - dev
 
 env:
