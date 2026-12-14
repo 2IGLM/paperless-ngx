@@ -2289,6 +2289,24 @@ models refuse tool calls on the chat completions API unless reasoning is off:
 
     Defaults to empty, which adds nothing to requests.
 
+#### [`PAPERLESS_AI_LLM_TEMPERATURE=<float>`](#PAPERLESS_AI_LLM_TEMPERATURE) {#PAPERLESS_AI_LLM_TEMPERATURE}
+
+: Controls randomness in LLM output generation. Must be between 0.0 (deterministic) and 2.0 (very random). Lower values produce more focused, repetitive responses; higher values produce more creative, varied responses.
+
+    Defaults to 0.1. Set to an empty/unset value to use the backend's own default temperature setting.
+
+#### [`PAPERLESS_AI_LLM_TOOL_REQUIRED=<bool>`](#PAPERLESS_AI_LLM_TOOL_REQUIRED) {#PAPERLESS_AI_LLM_TOOL_REQUIRED}
+
+: When true, forces the LLM to call a tool for every request rather than allowing free-form text responses. This is required for document classification and custom field extraction. Disable if your backend does not support forced tool calls or if you encounter compatibility issues with specific models.
+
+    Defaults to true.
+
+#### [`PAPERLESS_AI_LLM_EXTRA_INSTRUCTIONS=<str>`](#PAPERLESS_AI_LLM_EXTRA_INSTRUCTIONS) {#PAPERLESS_AI_LLM_EXTRA_INSTRUCTIONS}
+
+: Custom instructions appended to the LLM system prompt, allowing administrators to provide additional context or constraints. Maximum 2000 characters. Use with caution: instructions here are part of the system prompt and may affect how the LLM processes all requests.
+
+    Defaults to None.
+
 #### [`PAPERLESS_LLM_INDEX_TASK_CRON=<cron expression>`](#PAPERLESS_LLM_INDEX_TASK_CRON) {#PAPERLESS_LLM_INDEX_TASK_CRON}
 
 : Configures the schedule to update the AI embeddings of text content and metadata for all documents. Only performed if

@@ -30,6 +30,8 @@ def test_llm_connection(
     timeout: float | None = None,
     allow_internal: bool = False,
     deep: bool = False,
+    temperature: float | None = None,
+    extra_params: dict | None = None,
 ) -> str:
     """
     Verifies that the configured LLM backend is reachable and usable.
@@ -37,7 +39,10 @@ def test_llm_connection(
     With ``deep=True`` an Ollama backend additionally generates a minimal
     chat completion (the plain test only lists models there). The
     OpenAI-like backend always performs a minimal completion, so ``deep``
-    has no additional effect there.
+    has no additional effect there. The deep completion additionally uses
+    the given temperature and extra parameters, so an invalid parameter
+    combination is reported instead of silently breaking document
+    classification later on.
 
     Returns a human readable success message. Raises LLMConnectionError with a
     human readable message when the connection or configuration is at fault.
@@ -49,6 +54,8 @@ def test_llm_connection(
             timeout=timeout,
             allow_internal=allow_internal,
             deep=deep,
+            temperature=temperature,
+            extra_params=extra_params,
         )
     elif backend == LLMBackend.OPENAI_LIKE:
         return _test_openai_like_connection(
@@ -57,6 +64,8 @@ def test_llm_connection(
             endpoint=endpoint,
             timeout=timeout,
             allow_internal=allow_internal,
+            temperature=temperature,
+            extra_params=extra_params,
         )
     raise LLMConnectionError(f"Unsupported LLM backend: {backend}")
 
@@ -333,6 +342,8 @@ def _test_ollama_connection(
     timeout: float | None,
     allow_internal: bool,
     deep: bool = False,
+    temperature: float | None = None,
+    extra_params: dict | None = None,
 ) -> str:
     from ollama import Client
 
@@ -377,9 +388,16 @@ def _test_ollama_connection(
         return f"Connected to Ollama at {endpoint}."
 
     # Deep test: generate a minimal completion so a model that fails to
-    # load on the server is actually detected.
+    # load on the server is actually detected. The configured temperature
+    # and extra parameters are passed through so an invalid combination
+    # is reported here instead of later during classification.
+    chat_options: dict = {"messages": [{"role": "user", "content": "OK"}]}
+    if temperature is not None:
+        chat_options["options"] = {"temperature": temperature}
+    if extra_params:
+        chat_options.update(extra_params)
     try:
-        client.chat(model=model, messages=[{"role": "user", "content": "OK"}])
+        client.chat(model=model, **chat_options)
     except Exception as exc:
         raise LLMConnectionError(
             f"Error generating a test completion with model '{model}' at "
@@ -398,6 +416,8 @@ def _test_openai_like_connection(
     endpoint: str | None,
     timeout: float | None,
     allow_internal: bool,
+    temperature: float | None = None,
+    extra_params: dict | None = None,
 ) -> str:
     from openai import APIStatusError
     from openai import APITimeoutError
@@ -409,14 +429,19 @@ def _test_openai_like_connection(
         allow_internal=allow_internal,
     )
 
+    completion_kwargs: dict = {
+        "model": model or DEFAULT_OPENAI_LIKE_MODEL,
+        "messages": [
+            {"role": "user", "content": "Reply with the single word: OK"},
+        ],
+        "max_tokens": 8,
+    }
+    if temperature is not None:
+        completion_kwargs["temperature"] = temperature
+    if extra_params:
+        completion_kwargs.update(extra_params)
     try:
-        client.chat.completions.create(
-            model=model or DEFAULT_OPENAI_LIKE_MODEL,
-            messages=[
-                {"role": "user", "content": "Reply with the single word: OK"},
-            ],
-            max_tokens=8,
-        )
+        client.chat.completions.create(**completion_kwargs)
     except APITimeoutError as exc:
         raise LLMConnectionError(
             f"Timed out connecting to the LLM backend at {endpoint}.",

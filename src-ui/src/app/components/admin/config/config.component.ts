@@ -281,6 +281,24 @@ export class ConfigComponent
 
   public testLLMConnection(deep = false) {
     const formValue = this.configForm.value
+    // The JSON option is edited as a string; send it as an object like
+    // the backend receives it after save.
+    let extraParams: object | null | undefined
+    const extraParamsRaw = formValue['llm_extra_params']
+    if (
+      extraParamsRaw !== null &&
+      extraParamsRaw !== undefined &&
+      extraParamsRaw.toString().length > 0
+    ) {
+      try {
+        extraParams = JSON.parse(extraParamsRaw.toString())
+      } catch {
+        this.toastService.showError(
+          $localize`Invalid JSON in Extra Parameters, fix it before testing.`
+        )
+        return
+      }
+    }
     this.testingLLMConnection.set(true)
     this.configService
       .testLLMConnection({
@@ -289,6 +307,8 @@ export class ConfigComponent
         llm_api_key: formValue['llm_api_key'] ?? undefined,
         llm_endpoint: formValue['llm_endpoint'] ?? undefined,
         llm_request_timeout: formValue['llm_request_timeout'] ?? undefined,
+        llm_temperature: formValue['llm_temperature'] ?? undefined,
+        llm_extra_params: extraParams,
         deep,
       })
       .pipe(takeUntil(this.unsubscribeNotifier), first())

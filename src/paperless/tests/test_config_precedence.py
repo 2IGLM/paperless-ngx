@@ -54,3 +54,17 @@ class TestAIConfigPrecedence(TestCase):
             AIConfig().llm_embedding_api_key,
             "environment-embedding-key",
         )
+
+    def test_null_temperature_uses_default_temperature(self) -> None:
+        config, _ = ApplicationConfiguration.objects.get_or_create()
+        config.llm_temperature = None
+        config.save()
+
+        self.assertEqual(AIConfig().llm_temperature, 0.1)
+
+    def test_database_temperature_overrides_default_temperature(self) -> None:
+        config, _ = ApplicationConfiguration.objects.get_or_create()
+        config.llm_temperature = 0.7
+        config.save()
+
+        self.assertEqual(AIConfig().llm_temperature, 0.7)

@@ -202,6 +202,7 @@
                                 [formControlName]="option.key"
                                 [error]="errors[option.key]"
                                 [showAdd]="false"
+                                [step]="option.step ?? 1"
                               ></pngx-input-number>
                             }
                             @case (ConfigOptionType.Boolean) {

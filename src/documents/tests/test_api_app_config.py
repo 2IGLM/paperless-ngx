@@ -156,6 +156,10 @@ class TestApiAppConfig(DirectoriesMixin, APITestCase):
                 "llm_endpoint": None,
                 "llm_output_language": None,
                 "llm_request_timeout": None,
+                "llm_temperature": None,
+                "llm_tool_required": None,
+                "llm_extra_params": None,
+                "llm_extra_instructions": None,
             },
         )
 

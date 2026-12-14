@@ -87,6 +87,7 @@ export interface ConfigOption {
   category: string
   section?: string
   note?: string
+  step?: number
 }
 
 function mapToItems(enumObj: Object): Array<{ id: string; name: string }> {
@@ -434,6 +435,39 @@ export const PaperlessConfigOptions: ConfigOption[] = [
     category: ConfigCategory.AI,
     note: $localize`Timeout in seconds for LLM requests.`,
   },
+  {
+    key: 'llm_temperature',
+    title: $localize`LLM Temperature`,
+    type: ConfigOptionType.Number,
+    config_key: 'PAPERLESS_AI_LLM_TEMPERATURE',
+    category: ConfigCategory.AI,
+    step: 0.1,
+    note: $localize`Controls randomness (0.0 = deterministic, 2.0 = very random). Defaults to 0.1; leave empty to use the backend's default.`,
+  },
+  {
+    key: 'llm_tool_required',
+    title: $localize`Tool Required`,
+    type: ConfigOptionType.Boolean,
+    config_key: 'PAPERLESS_AI_LLM_TOOL_REQUIRED',
+    category: ConfigCategory.AI,
+    note: $localize`When enabled, the LLM must call a tool for every request. Disable if your backend does not support forced tool calls.`,
+  },
+  {
+    key: 'llm_extra_params',
+    title: $localize`Extra Parameters`,
+    type: ConfigOptionType.JSON,
+    config_key: 'PAPERLESS_AI_LLM_EXTRA_PARAMS',
+    category: ConfigCategory.AI,
+    note: $localize`JSON object passed as-is to the LLM backend (overrides Paperless defaults). Use with caution.`,
+  },
+  {
+    key: 'llm_extra_instructions',
+    title: $localize`Custom Instructions`,
+    type: ConfigOptionType.String,
+    config_key: 'PAPERLESS_AI_LLM_EXTRA_INSTRUCTIONS',
+    category: ConfigCategory.AI,
+    note: $localize`Appended to the system prompt. Max 2000 characters.`,
+  },
 ]
 
 export interface PaperlessConfig extends ObjectWithId {
@@ -483,4 +517,8 @@ export interface PaperlessConfig extends ObjectWithId {
   llm_endpoint: string
   llm_output_language: string
   llm_request_timeout: number
+  llm_temperature: number
+  llm_tool_required: boolean
+  llm_extra_params: object
+  llm_extra_instructions: string
 }
