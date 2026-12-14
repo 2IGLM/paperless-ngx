@@ -5,7 +5,6 @@ from django.db import models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("documents", "0031_ocrtemplate_ocrtemplatezone"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

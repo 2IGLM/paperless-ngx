@@ -374,11 +374,8 @@ def existing_document_matches_workflow(
         )
 
     # Document owner vs trigger owner filters
-    if (
-        trigger.filter_has_owners.exists()
-        and document.owner_id not in set(
-            trigger.filter_has_owners.values_list("id", flat=True),
-        )
+    if trigger.filter_has_owners.exists() and document.owner_id not in set(
+        trigger.filter_has_owners.values_list("id", flat=True),
     ):
         return (
             False,

@@ -349,9 +349,7 @@ export class DocumentDetailComponent
   // Persisted per user in UI settings so the choice survives navigating
   // between documents and reloads (paperless-ngx#13298)
   get useFormattedFilename(): boolean {
-    return this.settings.get(
-      SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME
-    )
+    return this.settings.get(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME)
   }
 
   set useFormattedFilename(value: boolean) {

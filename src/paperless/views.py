@@ -581,7 +581,10 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
         backend = _effective("llm_embedding_backend")
         if backend not in LLMBackend.values:
             return Response(
-                {"success": False, "message": f"Unsupported embedding backend: {backend}"},
+                {
+                    "success": False,
+                    "message": f"Unsupported embedding backend: {backend}",
+                },
                 status=400,
             )
 
@@ -595,9 +598,7 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
             message = test_embedding_connection(
                 backend=backend,
                 model=_effective("llm_embedding_model"),
-                api_key=(
-                    _effective("llm_embedding_api_key") or ai_config.llm_api_key
-                ),
+                api_key=(_effective("llm_embedding_api_key") or ai_config.llm_api_key),
                 endpoint=(
                     _effective("llm_embedding_endpoint") or ai_config.llm_endpoint
                 ),

@@ -927,7 +927,10 @@ export class WorkflowEditDialogComponent
           ).filter((field: AISuggestionField) => {
             return field !== AISuggestionField.CustomFields
           })
-          if (includeCustomFields && !fields.includes(AISuggestionField.CustomFields)) {
+          if (
+            includeCustomFields &&
+            !fields.includes(AISuggestionField.CustomFields)
+          ) {
             fields.push(AISuggestionField.CustomFields)
           }
           action.ai_suggestion_fields = fields
