@@ -1078,7 +1078,9 @@ def cleanup_ai_telemetry() -> None:
     count, _ = expired.delete()
     if count:
         logger.info(
-            "Deleted %s AI telemetry row(s) older than %s days", count, retention_days,
+            "Deleted %s AI telemetry row(s) older than %s days",
+            count,
+            retention_days,
         )
 
 

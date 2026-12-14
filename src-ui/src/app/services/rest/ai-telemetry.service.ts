@@ -48,8 +48,11 @@ export class AITelemetryService {
     const params = new HttpParams()
       .set('period', period)
       .set('interval', interval)
-    return this.http.get<AITelemetry>(`${environment.apiBaseUrl}ai/telemetry/`, {
-      params,
-    })
+    return this.http.get<AITelemetry>(
+      `${environment.apiBaseUrl}ai/telemetry/`,
+      {
+        params,
+      }
+    )
   }
 }

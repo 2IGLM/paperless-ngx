@@ -145,7 +145,8 @@ class TestCleanupAITelemetryTask(DirectoriesMixin, APITestCase):
         cleanup_ai_telemetry()
 
         self.assertListEqual(
-            list(AICallLog.objects.values_list("id", flat=True)), [fresh.id],
+            list(AICallLog.objects.values_list("id", flat=True)),
+            [fresh.id],
         )
 
     @override_settings(AI_TELEMETRY_RETENTION_DAYS=0)

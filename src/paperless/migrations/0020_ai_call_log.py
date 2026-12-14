@@ -51,19 +51,25 @@ class Migration(migrations.Migration):
                 (
                     "backend",
                     models.CharField(
-                        blank=True, max_length=16, verbose_name="LLM backend used",
+                        blank=True,
+                        max_length=16,
+                        verbose_name="LLM backend used",
                     ),
                 ),
                 (
                     "model",
                     models.CharField(
-                        blank=True, max_length=128, verbose_name="LLM model used",
+                        blank=True,
+                        max_length=128,
+                        verbose_name="LLM model used",
                     ),
                 ),
                 (
                     "prompt_tokens",
                     models.PositiveIntegerField(
-                        blank=True, null=True, verbose_name="Tokens sent to the LLM",
+                        blank=True,
+                        null=True,
+                        verbose_name="Tokens sent to the LLM",
                     ),
                 ),
                 (

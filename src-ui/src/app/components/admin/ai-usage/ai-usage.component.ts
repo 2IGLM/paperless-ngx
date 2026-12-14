@@ -60,7 +60,7 @@ export class AiUsageComponent
     return Math.max(
       1,
       ...series.map((p) =>
-        Math.max(p.prompt_tokens ?? 0, p.completion_tokens ?? 0),
+        Math.max(p.prompt_tokens ?? 0, p.completion_tokens ?? 0)
       ),
     )
   }
