@@ -347,7 +347,10 @@ export class DocumentDetailComponent
   readonly downloading = signal(false)
 
   // Persisted per user in UI settings so the choice survives navigating
-  // between documents and reloads (paperless-ngx#13298)
+  // between documents and reloads (paperless-ngx#13298).
+  // Storing settings POSTs to /api/ui_settings/, which requires the
+  // documents.add_uisettings permission for non-superusers; without it
+  // the preference silently fails to persist (grants are per user/group).
   get useFormattedFilename(): boolean {
     return this.settings.get(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME)
   }
