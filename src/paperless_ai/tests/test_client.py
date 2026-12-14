@@ -55,12 +55,42 @@ def test_get_llm_ollama(mock_ai_config, mock_ollama_llm):
         base_url="http://test-url",
         context_window=8192,
         request_timeout=120,
+        temperature=None,
         system_prompt=LLM_SYSTEM_PROMPT,
         additional_kwargs={},
         client=ANY,
         async_client=ANY,
     )
     assert client.llm == mock_ollama_llm.return_value
+
+
+def test_get_llm_ollama_passes_temperature_and_extra_instructions(
+    mock_ai_config,
+    mock_ollama_llm,
+):
+    """
+    GIVEN:
+        - A temperature and custom instructions are configured
+    WHEN:
+        - The client builds the Ollama LLM
+    THEN:
+        - The temperature is passed through
+        - The custom instructions are appended to the base system prompt
+    """
+    mock_ai_config.llm_backend = "ollama"
+    mock_ai_config.llm_model = "test_model"
+    mock_ai_config.llm_endpoint = "http://test-url"
+    mock_ai_config.llm_temperature = 0.7
+    mock_ai_config.llm_extra_instructions = "Answer in German."
+
+    AIClient()
+
+    kwargs = mock_ollama_llm.call_args.kwargs
+    assert kwargs["temperature"] == 0.7
+    assert kwargs["system_prompt"] == (
+        LLM_SYSTEM_PROMPT
+        + "\n\nCustom instructions from the Paperless administrator:\nAnswer in German."
+    )
 
 
 def test_get_llm_openai(mock_ai_config, mock_openai_llm):
@@ -78,6 +108,7 @@ def test_get_llm_openai(mock_ai_config, mock_openai_llm):
         timeout=120,
         is_chat_model=True,
         is_function_calling_model=True,
+        temperature=None,
         system_prompt=LLM_SYSTEM_PROMPT,
         additional_kwargs={},
         http_client=ANY,

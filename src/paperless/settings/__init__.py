@@ -1272,7 +1272,9 @@ LLM_ENDPOINT = os.getenv("PAPERLESS_AI_LLM_ENDPOINT")
 LLM_OUTPUT_LANGUAGE = os.getenv("PAPERLESS_AI_LLM_OUTPUT_LANGUAGE")
 LLM_TEMPERATURE: float | None = get_float_from_env("PAPERLESS_AI_LLM_TEMPERATURE")
 if LLM_TEMPERATURE is not None and not 0.0 <= LLM_TEMPERATURE <= 2.0:
-    raise ImproperlyConfigured("PAPERLESS_AI_LLM_TEMPERATURE must be between 0.0 and 2.0")
+    raise ImproperlyConfigured(
+        "PAPERLESS_AI_LLM_TEMPERATURE must be between 0.0 and 2.0",
+    )
 LLM_TOOL_REQUIRED = get_bool_from_env("PAPERLESS_AI_LLM_TOOL_REQUIRED", "true")
 LLM_EXTRA_INSTRUCTIONS = os.getenv("PAPERLESS_AI_LLM_EXTRA_INSTRUCTIONS")
 LLM_ALLOW_INTERNAL_ENDPOINTS = get_bool_from_env(
