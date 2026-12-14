@@ -15,6 +15,7 @@ on:
       - feature/workflow-owner-filters
       - feature/ai-custom-fields
       - feature/persist-formatted-filename-download
+      - feature/ai-llm-advanced-settings
       - dev
 env:
   REGISTRY: ghcr.io
