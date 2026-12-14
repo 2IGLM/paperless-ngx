@@ -57,6 +57,7 @@ from documents.views import WorkflowTriggerViewSet
 from documents.views import WorkflowViewSet
 from documents.views import serve_logo
 from paperless.consumers import StatusConsumer
+from paperless.views import AITelemetryErrorsView
 from paperless.views import AITelemetryView
 from paperless.views import ApiNotFoundView
 from paperless.views import ApplicationConfigurationViewSet
@@ -147,6 +148,13 @@ urlpatterns = [
                     "^statistics/",
                     StatisticsView.as_view(),
                     name="statistics",
+                ),
+                # More specific route first: the telemetry pattern has no
+                # trailing anchor and would otherwise swallow /errors/.
+                re_path(
+                    "^ai/telemetry/errors/",
+                    AITelemetryErrorsView.as_view(),
+                    name="ai_telemetry_errors",
                 ),
                 re_path(
                     "^ai/telemetry/",

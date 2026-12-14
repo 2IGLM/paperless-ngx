@@ -550,6 +550,7 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
                 duration_ms=int((time.monotonic() - start) * 1000),
                 success=False,
                 error_type="LLMConnectionError",
+                error_message=str(exc),
                 user=request.user,
             )
             return Response({"success": False, "message": str(exc)})
@@ -1007,6 +1008,39 @@ class AITelemetryView(APIView):
                 "retention_days": settings.AI_TELEMETRY_RETENTION_DAYS,
             },
         )
+
+
+@extend_schema(
+    responses={
+        (200, "application/json"): inline_serializer(
+            "AITelemetryErrorsResponse",
+            {"errors": serializers.ListField(child=serializers.DictField())},
+        ),
+    },
+)
+class AITelemetryErrorsView(APIView):
+    """
+    Recent AI call errors for administrators. The list lives in memory
+    only (per process) and is cleared on restart, so it is a debugging
+    aid, not an audit log.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, *args, **kwargs):
+        if not (
+            request.user is not None
+            and request.user.is_active
+            and (
+                getattr(request.user, "is_superuser", False)
+                or getattr(request.user, "is_staff", False)
+            )
+        ):
+            return Response(status=403)
+
+        from paperless_ai.telemetry import get_recent_ai_errors
+
+        return Response({"errors": get_recent_ai_errors()})
 
 
 @extend_schema(exclude=True)

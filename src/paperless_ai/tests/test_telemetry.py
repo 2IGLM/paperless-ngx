@@ -58,6 +58,55 @@ class TestExtractTokenCounts(TestCase):
         self.assertEqual(extract_token_counts(response), (None, None))
 
 
+class TestExtractHttpStatus(TestCase):
+    def test_status_code_attribute(self) -> None:
+        from paperless_ai.telemetry import extract_http_status
+
+        exc = RuntimeError("boom")
+        exc.status_code = 503
+        self.assertEqual(extract_http_status(exc), 503)
+
+    def test_nested_response(self) -> None:
+        from paperless_ai.telemetry import extract_http_status
+
+        response = FakeChatResponse()
+        response.status_code = 400
+        exc = ValueError("bad request")
+        exc.response = response
+        self.assertEqual(extract_http_status(exc), 400)
+
+    def test_no_status(self) -> None:
+        from paperless_ai.telemetry import extract_http_status
+
+        self.assertIsNone(extract_http_status(RuntimeError("boom")))
+
+
+class TestRecentErrorBuffer(TestCase):
+    def test_failure_appends_to_buffer(self) -> None:
+        from paperless_ai import telemetry
+        from paperless_ai.telemetry import record_ai_call
+
+        telemetry._recent_errors.clear()
+        try:
+            record_ai_call(
+                AICallLog.CallerChoices.CHAT,
+                success=False,
+                error_type="TimeoutError",
+                error_message="timed out",
+            )
+            errors = telemetry.get_recent_ai_errors()
+            self.assertEqual(len(errors), 1)
+            self.assertEqual(errors[0]["error_type"], "TimeoutError")
+            self.assertEqual(errors[0]["error_message"], "timed out")
+            self.assertIn("timestamp", errors[0])
+
+            # Successful calls are not buffered
+            record_ai_call(AICallLog.CallerChoices.CHAT, success=True)
+            self.assertEqual(len(telemetry.get_recent_ai_errors()), 1)
+        finally:
+            telemetry._recent_errors.clear()
+
+
 class TestRecordAICall(TestCase):
     def setUp(self) -> None:
         self.user = UserFactory()

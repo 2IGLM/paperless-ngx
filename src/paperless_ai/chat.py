@@ -123,10 +123,13 @@ async def stream_chat_with_documents(
     user=None,
 ) -> AsyncIterator[str]:
     from paperless.models import AICallLog
+    from paperless_ai.telemetry import extract_http_status
     from paperless_ai.telemetry import record_ai_call
 
     start = time.monotonic()
     error: str = ""
+    error_message: str = ""
+    error_exc: Exception | None = None
     try:
         async with aclosing(
             _stream_chat_with_documents(
@@ -140,6 +143,8 @@ async def stream_chat_with_documents(
                 yield chunk
     except Exception as e:
         error = type(e).__name__
+        error_message = str(e)
+        error_exc = e
         logger.exception("Failed to stream document chat response: %s", e)
         yield CHAT_ERROR_MESSAGE
     finally:
@@ -150,6 +155,8 @@ async def stream_chat_with_documents(
             duration_ms=int((time.monotonic() - start) * 1000),
             success=not error,
             error_type=error,
+            error_message=error_message,
+            http_status=extract_http_status(error_exc) if error_exc else None,
             user=user,
         )
 

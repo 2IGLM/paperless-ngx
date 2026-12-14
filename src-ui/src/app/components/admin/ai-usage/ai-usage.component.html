@@ -133,6 +133,53 @@
       </div>
     </div>
 
+    <!-- Recent errors (in-memory only) -->
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center p-2" role="button" (click)="toggleErrors()">
+        <h6 class="card-title mb-0">
+          <span class="me-2">{{ errorsExpanded() ? '&#9660;' : '&#9654;' }}</span>
+          <ng-container i18n>Log / Errors</ng-container>
+          <span class="badge" [class]="recentErrors().length > 0 ? 'text-bg-danger' : 'text-bg-secondary'">&nbsp;{{ recentErrors().length }}&nbsp;</span>
+        </h6>
+      </div>
+      @if (errorsExpanded()) {
+        <div class="card-body pt-2">
+          <p class="text-muted small" i18n>
+            Disclaimer: This list is kept in memory only &mdash; errors are not persisted and the list is empty again after a server restart. It also only covers errors of the process serving this page.
+          </p>
+          @if (recentErrors().length === 0) {
+            <p class="text-muted mb-0" i18n>No errors recorded since the server started.</p>
+          } @else {
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th i18n>Time</th>
+                    <th i18n>Type</th>
+                    <th class="text-end" i18n>HTTP status</th>
+                    <th i18n>Error</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (err of recentErrors(); track $index) {
+                    <tr>
+                      <td>{{ err.timestamp | date: 'short' }}</td>
+                      <td>{{ callerLabels[err.caller] ?? err.caller }}</td>
+                      <td class="text-end">{{ err.http_status ?? '&ndash;' }}</td>
+                      <td>
+                        <span class="text-danger">{{ err.error_type }}</span>
+                        <div class="small text-muted">{{ err.error_message }}</div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
     <p class="text-muted small" i18n>
       Telemetry keeps metadata only (no prompts or document content) and is pruned automatically after {{ data.retention_days }} days.
     </p>

@@ -40,6 +40,16 @@ export interface AITelemetry {
   retention_days: number
 }
 
+export interface AIRecentError {
+  timestamp: string
+  caller: string
+  backend: string
+  model: string
+  http_status: number | null
+  error_type: string
+  error_message: string
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -55,6 +65,12 @@ export class AITelemetryService {
       {
         params,
       }
+    )
+  }
+
+  getErrors(): Observable<{ errors: AIRecentError[] }> {
+    return this.http.get<{ errors: AIRecentError[] }>(
+      `${environment.apiBaseUrl}ai/telemetry/errors/`
     )
   }
 }

@@ -131,6 +131,70 @@ class TestAITelemetryEndpoint(DirectoriesMixin, APITestCase):
         self.assertEqual(len(data["series"]), 1)
 
 
+class TestAITelemetryErrorsEndpoint(DirectoriesMixin, APITestCase):
+    ENDPOINT = "/api/ai/telemetry/errors/"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.user = UserFactory(username="errors_user")
+        self.admin = UserFactory(username="errors_admin", superuser=True)
+
+    def test_requires_authentication(self) -> None:
+        self.client.force_authenticate(user=None)
+        response = self.client.get(self.ENDPOINT)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_non_admin_forbidden(self) -> None:
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.ENDPOINT)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_returns_recent_errors_newest_first(self) -> None:
+        from paperless_ai.telemetry import record_ai_call
+
+        self.client.force_authenticate(user=self.admin)
+        # Start from a known-empty buffer so the test is order-independent
+        from paperless_ai import telemetry
+
+        telemetry._recent_errors.clear()
+
+        record_ai_call(
+            AICallLog.CallerChoices.CHAT,
+            backend="openai",
+            model="gpt-4o-mini",
+            success=False,
+            error_type="APIStatusError",
+            error_message="429 rate limit exceeded",
+            http_status=429,
+        )
+        record_ai_call(
+            AICallLog.CallerChoices.CLASSIFICATION_UI,
+            success=True,
+        )
+        record_ai_call(
+            AICallLog.CallerChoices.CLASSIFICATION_UI,
+            success=False,
+            error_type="LLMTimeoutError",
+            error_message="timed out",
+        )
+
+        response = self.client.get(self.ENDPOINT)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        errors = response.json()["errors"]
+        # Only failures are listed, newest first
+        self.assertEqual(
+            [e["error_type"] for e in errors],
+            ["LLMTimeoutError", "APIStatusError"],
+        )
+        self.assertEqual(errors[0]["caller"], "classification_ui")
+        self.assertIsNone(errors[0]["http_status"])
+        self.assertEqual(errors[1]["http_status"], 429)
+        self.assertEqual(errors[1]["error_message"], "429 rate limit exceeded")
+
+        # Cleanup so other tests never observe buffered errors
+        telemetry._recent_errors.clear()
+
+
 class TestCleanupAITelemetryTask(DirectoriesMixin, APITestCase):
     def _create_log(self) -> AICallLog:
         row = AICallLog.objects.create(

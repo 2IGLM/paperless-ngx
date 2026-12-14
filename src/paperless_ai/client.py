@@ -9,6 +9,7 @@ from typing import Final
 import httpx
 
 from paperless.models import LLMBackend
+from paperless_ai.telemetry import extract_http_status
 from paperless_ai.telemetry import extract_token_counts
 from paperless_ai.telemetry import record_ai_call
 
@@ -201,6 +202,8 @@ class AIClient:
                 start,
                 success=error is None,
                 error_type=type(error).__name__ if error else "",
+                error_message=str(error) if error else "",
+                http_status=extract_http_status(error) if error else None,
                 document=document,
                 user=user,
             )
@@ -216,6 +219,8 @@ class AIClient:
         *,
         success: bool = True,
         error_type: str = "",
+        error_message: str = "",
+        http_status: int | None = None,
         document=None,
         user=None,
     ) -> None:
@@ -233,6 +238,8 @@ class AIClient:
             duration_ms=int((time.monotonic() - start) * 1000),
             success=success,
             error_type=error_type,
+            error_message=error_message,
+            http_status=http_status,
             document=document,
             user=user,
         )

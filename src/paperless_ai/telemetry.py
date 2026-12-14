@@ -1,4 +1,5 @@
 import logging
+from collections import deque
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -8,6 +9,34 @@ if TYPE_CHECKING:
     from documents.models import Document
 
 logger = logging.getLogger("paperless_ai.telemetry")
+
+# In-memory ring buffer of recent AI call errors. Deliberately not
+# persisted: it only covers errors since the process started and is
+# cleared on restart.
+_RECENT_ERROR_MAX = 100
+_recent_errors: deque = deque(maxlen=_RECENT_ERROR_MAX)
+
+
+def get_recent_ai_errors() -> list[dict]:
+    """
+    Return recent AI call errors, newest first. Only lives in memory,
+    so each process only knows about its own errors.
+    """
+    return list(reversed(_recent_errors))
+
+
+def extract_http_status(exc: BaseException) -> int | None:
+    """
+    Best-effort extraction of an HTTP status code from an exception,
+    covering httpx.HTTPStatusError and OpenAI SDK APIStatusError shapes.
+    """
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    try:
+        return int(status) if status is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def extract_token_counts(response: "ChatResponse") -> tuple[int | None, int | None]:
@@ -53,6 +82,8 @@ def record_ai_call(
     duration_ms: int | None = None,
     success: bool = True,
     error_type: str = "",
+    error_message: str = "",
+    http_status: int | None = None,
     document: "Document | None" = None,
     user: "User | None" = None,
 ) -> None:
@@ -60,6 +91,20 @@ def record_ai_call(
     Persist one AI call telemetry row. Best-effort only: a telemetry
     failure must never break the AI call it describes.
     """
+    if not success:
+        from django.utils import timezone
+
+        _recent_errors.append(
+            {
+                "timestamp": timezone.now().isoformat(),
+                "caller": caller,
+                "backend": backend or "",
+                "model": (model or "")[:128],
+                "http_status": http_status,
+                "error_type": (error_type or "")[:64],
+                "error_message": (error_message or "")[:500],
+            },
+        )
     try:
         from paperless.models import AICallLog
 

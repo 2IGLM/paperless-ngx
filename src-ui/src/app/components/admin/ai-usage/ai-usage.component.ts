@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core'
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap'
 import { takeUntil } from 'rxjs'
 import {
+  AIRecentError,
   AITelemetry,
   AITelemetryService,
 } from 'src/app/services/rest/ai-telemetry.service'
@@ -27,6 +28,10 @@ export class AiUsageComponent
 
   readonly telemetry = signal<AITelemetry>(null)
 
+  readonly recentErrors = signal<AIRecentError[]>([])
+
+  readonly errorsExpanded = signal(false)
+
   readonly callerLabels: Record<string, string> = {
     classification_ui: 'Document suggestions (UI)',
     classification_workflow: 'Workflow AI suggestions',
@@ -36,6 +41,24 @@ export class AiUsageComponent
 
   ngOnInit(): void {
     this.load()
+    this.loadErrors()
+  }
+
+  toggleErrors(): void {
+    this.errorsExpanded.update((expanded) => !expanded)
+    if (this.errorsExpanded()) {
+      this.loadErrors()
+    }
+  }
+
+  private loadErrors(): void {
+    this.telemetryService
+      .getErrors()
+      .pipe(takeUntil(this.unsubscribeNotifier))
+      .subscribe({
+        next: (result) => this.recentErrors.set(result.errors ?? []),
+        error: () => this.recentErrors.set([]),
+      })
   }
 
   setPeriod(period: 'all' | 'day' | 'week' | 'month'): void {
