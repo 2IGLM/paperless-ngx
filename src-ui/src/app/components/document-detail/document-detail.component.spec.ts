@@ -1374,6 +1374,27 @@ describe('DocumentDetailComponent', () => {
     expect(fixture.debugElement.query(By.css('object'))).not.toBeNull()
   })
 
+  it('should persist the use formatted filename download preference', () => {
+    initNormally()
+    settingsService.set(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME, false)
+    expect(component.useFormattedFilename).toBeFalsy()
+
+    const storeSpy = jest
+      .spyOn(settingsService, 'storeSettings')
+      .mockReturnValue(of({ success: true }))
+
+    component.useFormattedFilename = true
+    expect(
+      settingsService.get(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME)
+    ).toBeTruthy()
+    expect(storeSpy).toHaveBeenCalled()
+
+    component.useFormattedFilename = false
+    expect(
+      settingsService.get(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME)
+    ).toBeFalsy()
+  })
+
   it('should reflect signal-backed document detail display settings', () => {
     settingsService.set(SETTINGS_KEYS.DOCUMENT_EDITING_OVERLAY_THUMBNAIL, false)
     settingsService.set(SETTINGS_KEYS.DOCUMENT_DETAILS_HIDDEN_FIELDS, [

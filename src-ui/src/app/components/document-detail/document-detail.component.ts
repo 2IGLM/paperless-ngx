@@ -345,7 +345,22 @@ export class DocumentDetailComponent
   readonly customFields = signal<CustomField[]>(undefined)
 
   readonly downloading = signal(false)
-  public useFormattedFilename: boolean = false
+
+  // Persisted per user in UI settings so the choice survives navigating
+  // between documents and reloads (paperless-ngx#13298)
+  get useFormattedFilename(): boolean {
+    return this.settings.get(
+      SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME
+    )
+  }
+
+  set useFormattedFilename(value: boolean) {
+    this.settings.set(SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME, value)
+    this.settings
+      .storeSettings()
+      .pipe(first())
+      .subscribe({ error: () => {} })
+  }
 
   public readonly CustomFieldDataType = CustomFieldDataType
 
