@@ -52,6 +52,13 @@ class AIClient:
         self.settings = AIConfig()
         self.llm = self.get_llm()
 
+    def _build_system_prompt(self) -> str:
+        """Combine the base system prompt with any custom administrator instructions."""
+        prompt = LLM_SYSTEM_PROMPT
+        if instructions := self.settings.llm_extra_instructions:
+            prompt += f"\n\nCustom instructions from the Paperless administrator:\n{instructions}"
+        return prompt
+
     def get_llm(self) -> "Ollama | OpenAILike":
         if self.settings.llm_backend == LLMBackend.OLLAMA:
             from llama_index.llms.ollama import Ollama
@@ -74,7 +81,8 @@ class AIClient:
                 base_url=endpoint,
                 context_window=self.settings.llm_context_size,
                 request_timeout=self.settings.llm_request_timeout,
-                system_prompt=LLM_SYSTEM_PROMPT,
+                temperature=self.settings.llm_temperature,
+                system_prompt=self._build_system_prompt(),
                 additional_kwargs=self.settings.llm_extra_params,
                 client=Client(
                     host=endpoint,
@@ -111,7 +119,8 @@ class AIClient:
                 timeout=self.settings.llm_request_timeout,
                 is_chat_model=True,
                 is_function_calling_model=True,
-                system_prompt=LLM_SYSTEM_PROMPT,
+                temperature=self.settings.llm_temperature,
+                system_prompt=self._build_system_prompt(),
                 additional_kwargs=self.settings.llm_extra_params,
                 http_client=http_client,
                 async_http_client=async_http_client,
@@ -161,7 +170,7 @@ class AIClient:
                 user_msg=user_msg,
                 chat_history=[],
                 allow_parallel_tool_calls=True,
-                tool_required=True,
+                tool_required=self.settings.llm_tool_required,
             )
             tool_calls = self.llm.get_tool_calls_from_response(
                 result,

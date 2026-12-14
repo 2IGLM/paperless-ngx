@@ -24,6 +24,9 @@ def mock_ai_config():
         mock_config.llm_context_size = 8192
         mock_config.llm_request_timeout = 120
         mock_config.llm_extra_params = {}
+        mock_config.llm_temperature = None
+        mock_config.llm_tool_required = True
+        mock_config.llm_extra_instructions = None
         MockAIConfig.return_value = mock_config
         yield mock_config
 

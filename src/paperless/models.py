@@ -1,4 +1,6 @@
 from django.core.validators import FileExtensionValidator
+from django.core.validators import MaxLengthValidator
+from django.core.validators import MaxValueValidator
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -437,6 +439,28 @@ class ApplicationConfiguration(AbstractSingletonModel):
         verbose_name=_("Sets the LLM timeout in seconds"),
         null=True,
         validators=[MinValueValidator(1)],
+    )
+    llm_temperature = models.FloatField(
+        verbose_name=_("Temperature parameter for the LLM (0.0-2.0)"),
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(0.0), MaxValueValidator(2.0)],
+    )
+    llm_tool_required = models.BooleanField(
+        verbose_name=_("Whether the LLM must call a tool"),
+        blank=True,
+        null=True,
+    )
+    llm_extra_params = models.JSONField(
+        verbose_name=_("Extra parameters passed to the LLM as JSON object"),
+        blank=True,
+        null=True,
+    )
+    llm_extra_instructions = models.TextField(
+        verbose_name=_("Custom instructions appended to the LLM system prompt"),
+        blank=True,
+        null=True,
+        validators=[MaxLengthValidator(2000)],
     )
 
     class Meta:
