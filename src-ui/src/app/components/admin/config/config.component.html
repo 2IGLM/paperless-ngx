@@ -1,86 +1,374 @@
 <pngx-page-header
-    title="Application Configuration"
-    i18n-title
-    info="Global app configuration options which apply to <strong>every</strong> user of this install of Paperless-ngx. Options can also be set using environment variables or the configuration file but the value here will always take precedence."
-    i18n-info
-    infoLink="configuration">
+  title="Application Configuration"
+  i18n-title
+  info="Global app configuration options which apply to <strong>every</strong> user of this install of Paperless-ngx. Options can also be set using environment variables or the configuration file but the value here will always take precedence."
+  i18n-info
+  infoLink="configuration"
+>
 </pngx-page-header>
 
-<form [formGroup]="configForm" (ngSubmit)="saveConfig()" class="pb-4" autocomplete="off">
-
-    <ul ngbNav #nav="ngbNav" class="nav-tabs">
-        @for (category of optionCategories; track category) {
-            <li [ngbNavItem]="category">
-                <a ngbNavLink>{{category}}</a>
-                <ng-template ngbNavContent>
-                    <div class="p-3">
-                        @for (section of getCategorySections(category); track section) {
-                            @if (section) {
-                                <h5 class="mt-4 mb-3">{{section}}</h5>
+<form
+  [formGroup]="configForm"
+  (ngSubmit)="saveConfig()"
+  class="pb-4"
+  autocomplete="off"
+>
+  <ul ngbNav #nav="ngbNav" class="nav-tabs">
+    @for (category of optionCategories; track category) {
+      <li [ngbNavItem]="category">
+        <a ngbNavLink>{{ category }}</a>
+        <ng-template ngbNavContent>
+          <div class="p-3">
+            @if (category === ConfigCategory.AI) {
+              <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary"
+                  [disabled]="
+                    testingLLMConnection() ||
+                    !configForm.get('llm_backend')?.value
+                  "
+                  (click)="testLLMConnection(false)"
+                  i18n-title
+                  title="Check that the configured LLM backend is reachable"
+                >
+                  @if (testingLLMConnection()) {
+                    <pngx-bs-icon
+                      class="me-1"
+                      name="arrow-repeat"
+                    ></pngx-bs-icon
+                    >Testing...
+                  } @else {
+                    <pngx-bs-icon class="me-1" name="plug"></pngx-bs-icon>Test
+                    LLM Connection
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="
+                    testingLLMConnection() ||
+                    !configForm.get('llm_backend')?.value
+                  "
+                  (click)="testLLMConnection(true)"
+                  i18n-title
+                  title="Also generate a minimal completion to verify that the configured model really works (slower)"
+                >
+                  <pngx-bs-icon
+                    class="me-1"
+                    name="lightning-charge"
+                  ></pngx-bs-icon
+                  >Deep Test LLM
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-primary"
+                  [disabled]="
+                    testingEmbeddingConnection() ||
+                    !configForm.get('llm_embedding_backend')?.value
+                  "
+                  (click)="testEmbeddingConnection(false)"
+                  i18n-title
+                  title="Check that the configured embedding backend is reachable"
+                >
+                  @if (testingEmbeddingConnection()) {
+                    <pngx-bs-icon
+                      class="me-1"
+                      name="arrow-repeat"
+                    ></pngx-bs-icon
+                    >Testing...
+                  } @else {
+                    <pngx-bs-icon class="me-1" name="plug"></pngx-bs-icon>Test
+                    Embedding Connection
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="
+                    testingEmbeddingConnection() ||
+                    !configForm.get('llm_embedding_backend')?.value
+                  "
+                  (click)="testEmbeddingConnection(true)"
+                  i18n-title
+                  title="Also generate a test embedding to verify that the configured embedding model really works (slower)"
+                >
+                  <pngx-bs-icon
+                    class="me-1"
+                    name="lightning-charge"
+                  ></pngx-bs-icon
+                  >Deep Test Embedding
+                </button>
+                <span class="text-muted small" i18n
+                  >Unsaved changes are included in the tests.</span
+                >
+              </div>
+            }
+            @for (section of getCategorySections(category); track section) {
+              @if (section) {
+                <h5 class="mt-4 mb-3">{{ section }}</h5>
+              }
+              <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-2">
+                @for (
+                  option of getCategoryOptions(category, section);
+                  track option.key
+                ) {
+                  <div class="col">
+                    <div class="card bg-light">
+                      <div class="card-body">
+                        <div
+                          class="card-title d-flex align-items-center flex-wrap"
+                        >
+                          <h6 class="mb-0">
+                            {{ option.title }}
+                          </h6>
+                          <a
+                            class="btn btn-sm btn-link"
+                            title="Read the documentation about this setting"
+                            i18n-title
+                            [href]="getDocsUrl(option.config_key)"
+                            target="_blank"
+                            referrerpolicy="no-referrer"
+                          >
+                            <pngx-bs-icon name="info-circle"></pngx-bs-icon>
+                          </a>
+                          @if (isExternallyConfigured(option.config_key)) {
+                            @if (isSet(option.key)) {
+                              <span
+                                class="badge rounded-pill bg-body-secondary text-dark fw-normal"
+                                title="This value overrides {{
+                                  option.config_key
+                                }}, which is set outside Paperless."
+                                i18n-title
+                                >Overrides external</span
+                              >
+                            } @else {
+                              <span
+                                class="badge rounded-pill bg-body-secondary text-dark fw-normal"
+                                title="{{
+                                  option.config_key
+                                }} is set outside Paperless. Enter a value here to override it."
+                                i18n-title
+                                >Set externally</span
+                              >
                             }
-                            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-2">
-                                @for (option of getCategoryOptions(category, section); track option.key) {
-                                    <div class="col">
-                                        <div class="card bg-light">
-                                            <div class="card-body">
-                                                <div class="card-title d-flex align-items-center flex-wrap">
-                                                    <h6 class="mb-0">
-                                                      {{option.title}}
-                                                    </h6>
-                                                    <a class="btn btn-sm btn-link" title="Read the documentation about this setting" i18n-title [href]="getDocsUrl(option.config_key)" target="_blank" referrerpolicy="no-referrer">
-                                                        <pngx-bs-icon name="info-circle"></pngx-bs-icon>
-                                                    </a>
-                                                    @if (isExternallyConfigured(option.config_key)) {
-                                                      @if (isSet(option.key)) {
-                                                        <span class="badge rounded-pill bg-body-secondary text-dark fw-normal" title="This value overrides {{option.config_key}}, which is set outside Paperless." i18n-title>Overrides external</span>
-                                                      } @else {
-                                                        <span class="badge rounded-pill bg-body-secondary text-dark fw-normal" title="{{option.config_key}} is set outside Paperless. Enter a value here to override it." i18n-title>Set externally</span>
-                                                      }
-                                                    }
-                                                    @if (isSet(option.key)) {
-                                                      @if (isExternallyConfigured(option.config_key)) {
-                                                        <button type="button" class="btn btn-sm btn-link text-danger ms-auto pe-0" title="Use the externally configured value" i18n-title (click)="resetOption(option.key)">
-                                                            <pngx-bs-icon class="me-1" name="x"></pngx-bs-icon><ng-container i18n>Reset to external</ng-container>
-                                                        </button>
-                                                      } @else {
-                                                        <button type="button" class="btn btn-sm btn-link text-danger ms-auto pe-0" title="Reset" i18n-title (click)="resetOption(option.key)">
-                                                            <pngx-bs-icon class="me-1" name="x"></pngx-bs-icon><ng-container i18n>Reset</ng-container>
-                                                        </button>
-                                                      }
-                                                    }
-                                                </div>
-                                                <div class="mb-n3">
-                                                    @switch (option.type) {
-                                                        @case (ConfigOptionType.Select) { <pngx-input-select [formControlName]="option.key" [error]="errors[option.key]" [items]="option.choices" [allowNull]="true"></pngx-input-select> }
-                                                        @case (ConfigOptionType.Number) { <pngx-input-number [formControlName]="option.key" [error]="errors[option.key]" [showAdd]="false"></pngx-input-number> }
-                                                        @case (ConfigOptionType.Boolean) { <pngx-input-switch [formControlName]="option.key" [error]="errors[option.key]" [showUnsetNote]="true" [horizontal]="true" title="Enable" i18n-title></pngx-input-switch> }
-                                                        @case (ConfigOptionType.String) { <pngx-input-text [formControlName]="option.key" [error]="errors[option.key]"></pngx-input-text> }
-                                                        @case (ConfigOptionType.JSON) { <pngx-input-text [formControlName]="option.key" [error]="errors[option.key]"></pngx-input-text> }
-                                                        @case (ConfigOptionType.File) { <pngx-input-file [formControlName]="option.key" (upload)="uploadFile($event, option.key)" [error]="errors[option.key]"></pngx-input-file> }
-                                                        @case (ConfigOptionType.Password) { <pngx-input-password [formControlName]="option.key" [error]="errors[option.key]" autocomplete="new-password"></pngx-input-password> }
-                                                    }
-                                                </div>
-                                                @if (option.note) {
-                                                    <div class="form-text fst-italic">{{option.note}}</div>
-                                                }
-                                            </div>
-                                        </div>
-                                    </div>
-                                }
-                            </div>
+                          }
+                          @if (isSet(option.key)) {
+                            @if (isExternallyConfigured(option.config_key)) {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-link text-danger ms-auto pe-0"
+                                title="Use the externally configured value"
+                                i18n-title
+                                (click)="resetOption(option.key)"
+                              >
+                                <pngx-bs-icon
+                                  class="me-1"
+                                  name="x"
+                                ></pngx-bs-icon
+                                ><ng-container i18n
+                                  >Reset to external</ng-container
+                                >
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-link text-danger ms-auto pe-0"
+                                title="Reset"
+                                i18n-title
+                                (click)="resetOption(option.key)"
+                              >
+                                <pngx-bs-icon
+                                  class="me-1"
+                                  name="x"
+                                ></pngx-bs-icon
+                                ><ng-container i18n>Reset</ng-container>
+                              </button>
+                            }
+                          }
+                        </div>
+                        <div class="mb-n3">
+                          @switch (option.type) {
+                            @case (ConfigOptionType.Select) {
+                              <pngx-input-select
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                                [items]="option.choices"
+                                [allowNull]="true"
+                              ></pngx-input-select>
+                            }
+                            @case (ConfigOptionType.Number) {
+                              <pngx-input-number
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                                [showAdd]="false"
+                              ></pngx-input-number>
+                            }
+                            @case (ConfigOptionType.Boolean) {
+                              <pngx-input-switch
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                                [showUnsetNote]="true"
+                                [horizontal]="true"
+                                title="Enable"
+                                i18n-title
+                              ></pngx-input-switch>
+                            }
+                            @case (ConfigOptionType.String) {
+                              <pngx-input-text
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                              ></pngx-input-text>
+                            }
+                            @case (ConfigOptionType.JSON) {
+                              <pngx-input-text
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                              ></pngx-input-text>
+                            }
+                            @case (ConfigOptionType.File) {
+                              <pngx-input-file
+                                [formControlName]="option.key"
+                                (upload)="uploadFile($event, option.key)"
+                                [error]="errors[option.key]"
+                              ></pngx-input-file>
+                            }
+                            @case (ConfigOptionType.Password) {
+                              <pngx-input-password
+                                [formControlName]="option.key"
+                                [error]="errors[option.key]"
+                                autocomplete="new-password"
+                              ></pngx-input-password>
+                            }
+                          }
+                        </div>
+                        @if (
+                          option.key === 'llm_model' ||
+                          option.key === 'llm_embedding_model'
+                        ) {
+                          <div
+                            class="mt-1 d-flex align-items-center flex-wrap gap-2"
+                          >
+                            @if (getLLMModelsLoaded(option.key)) {
+                              @if (getLLMModelOptions(option.key).length > 0) {
+                                <div
+                                  ngbDropdown
+                                  #modelsDropdown="ngbDropdown"
+                                  display="dynamic"
+                                >
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                                    ngbDropdownToggle
+                                    i18n-title
+                                    title="Pick one of the models available at the configured endpoint"
+                                  >
+                                    Available models
+                                  </button>
+                                  <div ngbDropdownMenu>
+                                    @for (
+                                      model of getLLMModelOptions(option.key);
+                                      track model
+                                    ) {
+                                      <button
+                                        type="button"
+                                        class="dropdown-item text-truncate"
+                                        ngbDropdownItem
+                                        (click)="
+                                          configForm
+                                            .get(option.key)
+                                            .setValue(model)
+                                        "
+                                      >
+                                        {{ model }}
+                                      </button>
+                                    }
+                                  </div>
+                                </div>
+                              }
+                              @if (getLLMModelsError(option.key)) {
+                                <span class="text-warning small"
+                                  ><pngx-bs-icon
+                                    class="me-1"
+                                    name="exclamation-triangle"
+                                  ></pngx-bs-icon
+                                  >{{ getLLMModelsError(option.key) }}</span
+                                >
+                              }
+                            }
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-link p-0"
+                              [disabled]="getLLMModelsLoading(option.key)"
+                              (click)="
+                                fetchModels(
+                                  option.key === 'llm_model'
+                                    ? 'llm'
+                                    : 'embedding'
+                                )
+                              "
+                              i18n-title
+                              title="Fetch the model list from the configured endpoint (uses the current form values)"
+                            >
+                              @if (getLLMModelsLoading(option.key)) {
+                                <pngx-bs-icon
+                                  class="me-1"
+                                  name="arrow-repeat"
+                                ></pngx-bs-icon
+                                >Loading...
+                              } @else {
+                                <pngx-bs-icon
+                                  class="me-1"
+                                  name="arrow-repeat"
+                                ></pngx-bs-icon
+                                >Load models
+                              }
+                            </button>
+                          </div>
                         }
+                        @if (option.note) {
+                          <div class="form-text fst-italic">
+                            {{ option.note }}
+                          </div>
+                        }
+                      </div>
                     </div>
-                </ng-template>
-            </li>
-        }
-    </ul>
-    <div [ngbNavOutlet]="nav" class="border-start border-end border-bottom p-3 mb-3 shadow-sm"></div>
-    <div class="btn-toolbar" role="toolbar">
-        <div class="btn-group me-2">
-            <button type="button" (click)="discardChanges()" class="btn btn-outline-secondary" [disabled]="loading() || (isDirty$ | async) === false" i18n>Cancel</button>
-        </div>
-        <div class="btn-group">
-            <button type="submit" class="btn btn-primary" [disabled]="loading() || !configForm.valid || (isDirty$ | async) === false" i18n>Save</button>
-        </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </ng-template>
+      </li>
+    }
+  </ul>
+  <div
+    [ngbNavOutlet]="nav"
+    class="border-start border-end border-bottom p-3 mb-3 shadow-sm"
+  ></div>
+  <div class="btn-toolbar" role="toolbar">
+    <div class="btn-group me-2">
+      <button
+        type="button"
+        (click)="discardChanges()"
+        class="btn btn-outline-secondary"
+        [disabled]="loading() || (isDirty$ | async) === false"
+        i18n
+      >
+        Cancel
+      </button>
     </div>
+    <div class="btn-group">
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="
+          loading() || !configForm.valid || (isDirty$ | async) === false
+        "
+        i18n
+      >
+        Save
+      </button>
+    </div>
+  </div>
 </form>

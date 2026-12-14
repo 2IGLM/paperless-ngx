@@ -45,10 +45,12 @@ from documents.models import PaperlessTask
 from documents.permissions import PaperlessModelPermissions
 from documents.permissions import PaperlessObjectPermissions
 from documents.tasks import llmindex_index
+from paperless.config import AIConfig
 from paperless.fields import is_obfuscated_password
 from paperless.filters import GroupFilterSet
 from paperless.filters import UserFilterSet
 from paperless.models import ApplicationConfiguration
+from paperless.models import LLMBackend
 from paperless.serialisers import ApplicationConfigurationSerializer
 from paperless.serialisers import GroupSerializer
 from paperless.serialisers import PaperlessAuthTokenSerializer
@@ -447,6 +449,246 @@ class ApplicationConfigurationViewSet(ModelViewSet[ApplicationConfiguration]):
     @extend_schema(exclude=True)
     def create(self, request, *args, **kwargs):
         return Response(status=405)  # Not Allowed
+
+    @extend_schema(
+        request=inline_serializer(
+            "LLMConnectionTestRequest",
+            {
+                "llm_backend": serializers.CharField(required=False),
+                "llm_model": serializers.CharField(required=False),
+                "llm_api_key": serializers.CharField(required=False),
+                "llm_endpoint": serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            (200, "application/json"): inline_serializer(
+                "LLMConnectionTestResponse",
+                {
+                    "success": serializers.BooleanField(),
+                    "message": serializers.CharField(),
+                },
+            ),
+        },
+    )
+    @action(detail=False, methods=["post"], url_path="test-connection")
+    def test_llm_connection(self, request, *args, **kwargs):
+        """
+        Tests the connection to the configured LLM backend. Values in the
+        request body override the stored configuration, so unsaved edits can
+        be tested without saving them first.
+
+        With ``deep=true`` a minimal chat completion is generated instead of
+        only listing models (for OpenAI-like backends) or checking the model
+        list (for Ollama).
+        """
+        from paperless_ai.connection import LLMConnectionError
+        from paperless_ai.connection import test_llm_connection
+
+        ai_config = AIConfig()
+        data = request.data if isinstance(request.data, dict) else {}
+
+        def _effective(key: str):
+            value = data.get(key)
+            if value in (None, ""):
+                return getattr(ai_config, key)
+            # A masked key means "keep the stored value"
+            if (
+                key == "llm_api_key"
+                and isinstance(value, str)
+                and is_obfuscated_password(value)
+            ):
+                return getattr(ai_config, key)
+            return value
+
+        backend = _effective("llm_backend")
+        if backend not in LLMBackend.values:
+            return Response(
+                {
+                    "success": False,
+                    "message": f"Unsupported LLM backend: {backend}",
+                },
+                status=400,
+            )
+
+        timeout_value = data.get("llm_request_timeout")
+        if isinstance(timeout_value, (int, float)) and 0 < timeout_value <= 3600:
+            timeout = timeout_value
+        else:
+            timeout = ai_config.llm_request_timeout
+
+        try:
+            message = test_llm_connection(
+                backend=backend,
+                model=_effective("llm_model"),
+                api_key=_effective("llm_api_key"),
+                endpoint=_effective("llm_endpoint"),
+                timeout=timeout,
+                allow_internal=ai_config.llm_allow_internal_endpoints,
+                deep=bool(data.get("deep")),
+            )
+        except LLMConnectionError as exc:
+            return Response({"success": False, "message": str(exc)})
+        return Response({"success": True, "message": message})
+
+    @extend_schema(
+        request=inline_serializer(
+            "EmbeddingConnectionTestRequest",
+            {
+                "kind": serializers.CharField(required=False),
+                "deep": serializers.BooleanField(required=False),
+                "llm_embedding_backend": serializers.CharField(required=False),
+                "llm_embedding_model": serializers.CharField(required=False),
+                "llm_embedding_api_key": serializers.CharField(required=False),
+                "llm_embedding_endpoint": serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            (200, "application/json"): inline_serializer(
+                "EmbeddingConnectionTestResponse",
+                {
+                    "success": serializers.BooleanField(),
+                    "message": serializers.CharField(),
+                },
+            ),
+        },
+    )
+    @action(detail=False, methods=["post"], url_path="test-embedding-connection")
+    def test_embedding_connection(self, request, *args, **kwargs):
+        """
+        Tests the connection to the configured embedding backend, including
+        whether the configured embedding model actually produces embeddings.
+        Values in the request body override the stored configuration.
+        """
+        from paperless_ai.connection import LLMConnectionError
+        from paperless_ai.connection import test_embedding_connection
+
+        ai_config = AIConfig()
+        data = request.data if isinstance(request.data, dict) else {}
+
+        def _effective(key: str):
+            value = data.get(key)
+            if value in (None, ""):
+                return getattr(ai_config, key)
+            # A masked key means "keep the stored value"
+            if (
+                key == "llm_embedding_api_key"
+                and isinstance(value, str)
+                and is_obfuscated_password(value)
+            ):
+                return getattr(ai_config, key)
+            return value
+
+        backend = _effective("llm_embedding_backend")
+        if backend not in LLMBackend.values:
+            return Response(
+                {"success": False, "message": f"Unsupported embedding backend: {backend}"},
+                status=400,
+            )
+
+        timeout_value = data.get("llm_request_timeout")
+        if isinstance(timeout_value, (int, float)) and 0 < timeout_value <= 3600:
+            timeout = timeout_value
+        else:
+            timeout = ai_config.llm_request_timeout
+
+        try:
+            message = test_embedding_connection(
+                backend=backend,
+                model=_effective("llm_embedding_model"),
+                api_key=(
+                    _effective("llm_embedding_api_key") or ai_config.llm_api_key
+                ),
+                endpoint=(
+                    _effective("llm_embedding_endpoint") or ai_config.llm_endpoint
+                ),
+                timeout=timeout,
+                allow_internal=ai_config.llm_allow_internal_endpoints,
+                deep=bool(data.get("deep")),
+            )
+        except LLMConnectionError as exc:
+            return Response({"success": False, "message": str(exc)})
+        return Response({"success": True, "message": message})
+
+    @extend_schema(
+        request=inline_serializer(
+            "LLMModelListRequest",
+            {
+                "kind": serializers.CharField(required=False),
+                "llm_backend": serializers.CharField(required=False),
+                "llm_api_key": serializers.CharField(required=False),
+                "llm_endpoint": serializers.CharField(required=False),
+                "llm_embedding_backend": serializers.CharField(required=False),
+                "llm_embedding_api_key": serializers.CharField(required=False),
+                "llm_embedding_endpoint": serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            (200, "application/json"): inline_serializer(
+                "LLMModelListResponse",
+                {
+                    "models": serializers.ListField(child=serializers.CharField()),
+                    "message": serializers.CharField(required=False),
+                },
+            ),
+        },
+    )
+    @action(detail=False, methods=["post"], url_path="list-models")
+    def list_llm_models(self, request, *args, **kwargs):
+        """
+        Lists the models available at the configured LLM endpoints.
+        kind='embedding' queries the embedding endpoint, anything else the
+        chat LLM endpoint. Values in the request body override the stored
+        configuration, so unsaved edits can be queried without saving.
+        """
+        from paperless_ai.connection import LLMConnectionError
+        from paperless_ai.connection import list_llm_models
+
+        ai_config = AIConfig()
+        data = request.data if isinstance(request.data, dict) else {}
+
+        def _effective(key: str):
+            value = data.get(key)
+            if value in (None, ""):
+                return getattr(ai_config, key)
+            # A masked key means "keep the stored value"
+            if (
+                key.endswith("_api_key")
+                and isinstance(value, str)
+                and is_obfuscated_password(value)
+            ):
+                return getattr(ai_config, key)
+            return value
+
+        if data.get("kind") == "embedding":
+            backend = _effective("llm_embedding_backend")
+            endpoint = _effective("llm_embedding_endpoint") or ai_config.llm_endpoint
+            api_key = (
+                _effective("llm_embedding_api_key")
+                or _effective("llm_api_key")
+                or ai_config.llm_api_key
+            )
+        else:
+            backend = _effective("llm_backend")
+            endpoint = _effective("llm_endpoint")
+            api_key = _effective("llm_api_key")
+
+        timeout_value = data.get("llm_request_timeout")
+        if isinstance(timeout_value, (int, float)) and 0 < timeout_value <= 3600:
+            timeout = timeout_value
+        else:
+            timeout = ai_config.llm_request_timeout
+
+        try:
+            models = list_llm_models(
+                backend=backend,
+                api_key=api_key,
+                endpoint=endpoint,
+                timeout=timeout,
+                allow_internal=ai_config.llm_allow_internal_endpoints,
+            )
+        except LLMConnectionError as exc:
+            return Response({"models": [], "message": str(exc)})
+        return Response({"models": models})
 
     def perform_update(self, serializer):
         old_instance = ApplicationConfiguration.objects.all().first()

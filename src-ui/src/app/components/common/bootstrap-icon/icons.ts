@@ -67,8 +67,8 @@ import envelope from 'bootstrap-icons/icons/envelope.svg'
 import exclamationCircleFill from 'bootstrap-icons/icons/exclamation-circle-fill.svg'
 import exclamationTriangleFill from 'bootstrap-icons/icons/exclamation-triangle-fill.svg'
 import exclamationTriangle from 'bootstrap-icons/icons/exclamation-triangle.svg'
-import eye from 'bootstrap-icons/icons/eye.svg'
 import eyeSlash from 'bootstrap-icons/icons/eye-slash.svg'
+import eye from 'bootstrap-icons/icons/eye.svg'
 import fileEarmarkArrowUp from 'bootstrap-icons/icons/file-earmark-arrow-up.svg'
 import fileEarmarkCheck from 'bootstrap-icons/icons/file-earmark-check.svg'
 import fileEarmarkDiff from 'bootstrap-icons/icons/file-earmark-diff.svg'
@@ -104,6 +104,7 @@ import infoCircle from 'bootstrap-icons/icons/info-circle.svg'
 import journalBookmarkFill from 'bootstrap-icons/icons/journal-bookmark-fill.svg'
 import journals from 'bootstrap-icons/icons/journals.svg'
 import lightbulb from 'bootstrap-icons/icons/lightbulb.svg'
+import lightningCharge from 'bootstrap-icons/icons/lightning-charge.svg'
 import link from 'bootstrap-icons/icons/link.svg'
 import listNested from 'bootstrap-icons/icons/list-nested.svg'
 import listTask from 'bootstrap-icons/icons/list-task.svg'
@@ -124,6 +125,7 @@ import personSquare from 'bootstrap-icons/icons/person-square.svg'
 import person from 'bootstrap-icons/icons/person.svg'
 import playCircle from 'bootstrap-icons/icons/play-circle.svg'
 import playFill from 'bootstrap-icons/icons/play-fill.svg'
+import plug from 'bootstrap-icons/icons/plug.svg'
 import plusCircle from 'bootstrap-icons/icons/plus-circle.svg'
 import plus from 'bootstrap-icons/icons/plus.svg'
 import printer from 'bootstrap-icons/icons/printer.svg'
@@ -135,8 +137,8 @@ import search from 'bootstrap-icons/icons/search.svg'
 import send from 'bootstrap-icons/icons/send.svg'
 import shop from 'bootstrap-icons/icons/shop.svg'
 import slashCircle from 'bootstrap-icons/icons/slash-circle.svg'
-import sliders2 from 'bootstrap-icons/icons/sliders2.svg'
 import sliders2Vertical from 'bootstrap-icons/icons/sliders2-vertical.svg'
+import sliders2 from 'bootstrap-icons/icons/sliders2.svg'
 import sortAlphaDown from 'bootstrap-icons/icons/sort-alpha-down.svg'
 import sortAlphaUpAlt from 'bootstrap-icons/icons/sort-alpha-up-alt.svg'
 import stack from 'bootstrap-icons/icons/stack.svg'
@@ -270,6 +272,7 @@ export const icons: Record<string, string> = {
   infoCircle,
   journalBookmarkFill,
   journals,
+  lightningCharge,
   lightbulb,
   link,
   list,
@@ -289,6 +292,7 @@ export const icons: Record<string, string> = {
   personFillLock,
   personLock,
   personSquare,
+  plug,
   playCircle,
   playFill,
   plus,
