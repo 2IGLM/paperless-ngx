@@ -16,6 +16,7 @@ on:
       - feature/llm-connection-test
       - feature/workflow-owner-filters
       - feature/ai-custom-fields
+      - feature/persist-formatted-filename-download
       - dev
 
 env:
