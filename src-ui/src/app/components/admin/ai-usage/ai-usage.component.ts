@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common'
-import { Component, OnInit, inject, signal } from '@angular/core'
+import { Component, OnInit, computed, inject, signal } from '@angular/core'
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap'
 import { takeUntil } from 'rxjs'
 import {
   AIRecentError,
   AITelemetry,
+  AITelemetrySeriesPoint,
   AITelemetryService,
 } from 'src/app/services/rest/ai-telemetry.service'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component'
@@ -86,6 +87,24 @@ export class AiUsageComponent
         Math.max(p.prompt_tokens ?? 0, p.completion_tokens ?? 0)
       )
     )
+  }
+
+  readonly seriesMidTokens = computed(() =>
+    Math.round(this.seriesMaxTokens / 2)
+  )
+
+  readonly peakTokens = computed(() => {
+    const series = this.telemetry()?.series ?? []
+    return Math.max(
+      0,
+      ...series.map((p) =>
+        Math.max(p.prompt_tokens ?? 0, p.completion_tokens ?? 0)
+      )
+    )
+  })
+
+  colMax(point: AITelemetrySeriesPoint): number {
+    return Math.max(point.prompt_tokens ?? 0, point.completion_tokens ?? 0)
   }
 
   private load(): void {

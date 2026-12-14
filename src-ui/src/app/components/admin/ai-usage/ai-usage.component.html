@@ -72,16 +72,28 @@
         @if (data.series.length === 0) {
           <p class="text-muted mb-0" i18n>No AI calls recorded for this period.</p>
         } @else {
-          <div class="chart" role="img" i18n-aria-label aria-label="Token usage chart">
-            @for (point of data.series; track point.date) {
-              <div class="chart-col" ngbTooltip="#tooltipTpl" [tooltipContext]="point">
-                <div class="chart-bars">
-                  <div class="chart-bar chart-bar-prompt" [style.height]="barWidth(point.prompt_tokens, seriesMaxTokens)"></div>
-                  <div class="chart-bar chart-bar-completion" [style.height]="barWidth(point.completion_tokens, seriesMaxTokens)"></div>
+          <div class="chart-wrap">
+            <div class="chart-scale" aria-hidden="true">
+              <span class="chart-scale-label chart-scale-top">{{ seriesMaxTokens }}</span>
+              <span class="chart-scale-label chart-scale-mid">{{ seriesMidTokens() }}</span>
+              <span class="chart-scale-label chart-scale-bottom">0</span>
+            </div>
+            <div class="chart" role="img" i18n-aria-label aria-label="Token usage chart">
+              <div class="chart-gridline chart-gridline-top"></div>
+              <div class="chart-gridline chart-gridline-mid"></div>
+              @for (point of data.series; track point.date) {
+                <div class="chart-col" [ngbTooltip]="tooltipTpl" [tooltipContext]="point">
+                  @if (peakTokens() > 0 && colMax(point) === peakTokens()) {
+                    <div class="chart-peak-label">{{ peakTokens() }}</div>
+                  }
+                  <div class="chart-bars">
+                    <div class="chart-bar chart-bar-prompt" [style.height]="barWidth(point.prompt_tokens, seriesMaxTokens)"></div>
+                    <div class="chart-bar chart-bar-completion" [style.height]="barWidth(point.completion_tokens, seriesMaxTokens)"></div>
+                  </div>
+                  <div class="chart-label">{{ point.date }}</div>
                 </div>
-                <div class="chart-label">{{ point.date }}</div>
-              </div>
-            }
+              }
+            </div>
           </div>
           <div class="small text-muted">
             <span class="legend-swatch legend-swatch-prompt"></span>&nbsp;<ng-container i18n>Sent</ng-container>
@@ -136,10 +148,10 @@
     <!-- Recent errors (in-memory only) -->
     <div class="card mb-4">
       <div class="card-header d-flex justify-content-between align-items-center p-2" role="button" (click)="toggleErrors()">
-        <h6 class="card-title mb-0">
-          <span class="me-2">{{ errorsExpanded() ? '&#9660;' : '&#9654;' }}</span>
+        <h6 class="card-title mb-0 d-flex align-items-center">
+          <span class="me-2 text-muted small">{{ errorsExpanded() ? '&#9660;' : '&#9654;' }}</span>
           <ng-container i18n>Log / Errors</ng-container>
-          <span class="badge" [class]="recentErrors().length > 0 ? 'text-bg-danger' : 'text-bg-secondary'">&nbsp;{{ recentErrors().length }}&nbsp;</span>
+          <span class="badge ms-2" [class]="recentErrors().length > 0 ? 'text-bg-danger-subtle text-danger-emphasis' : 'text-bg-secondary-subtle text-secondary-emphasis'">{{ recentErrors().length }}</span>
         </h6>
       </div>
       @if (errorsExpanded()) {
