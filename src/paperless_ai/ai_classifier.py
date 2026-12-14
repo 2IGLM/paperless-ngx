@@ -136,7 +136,7 @@ def build_custom_fields_prompt_block() -> str:
     lines = [
         (
             "Also fill in these custom fields, but only when their value is "
-            'evident from the document. Answer with an object keyed by the '
+            "evident from the document. Answer with an object keyed by the "
             'exact field name, e.g. {"Status": "paid"}. Omit fields you '
             "cannot determine from the document:"
         ),
@@ -148,13 +148,10 @@ def build_custom_fields_prompt_block() -> str:
         )
         if field.data_type == CustomField.FieldDataType.SELECT:
             options = (field.extra_data or {}).get("select_options", [])
-            option_labels = [
-                str(option.get("label", "")) for option in options
-            ]
+            option_labels = [str(option.get("label", "")) for option in options]
             if option_labels:
-                type_label = (
-                    "select, choose exactly one of: "
-                    + ", ".join(f'"{label}"' for label in option_labels)
+                type_label = "select, choose exactly one of: " + ", ".join(
+                    f'"{label}"' for label in option_labels
                 )
         lines.append(f'- "{field.name}" ({type_label})')
     return "\n".join(lines)

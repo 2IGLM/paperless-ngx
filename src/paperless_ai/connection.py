@@ -208,8 +208,7 @@ def _test_openai_like_embedding_connection(
 
     if not model:
         return (
-            f"Connected to the endpoint at {endpoint}. "
-            "No embedding model configured."
+            f"Connected to the endpoint at {endpoint}. No embedding model configured."
         )
     if model_names and model not in model_names:
         available_str = ", ".join(model_names[:20]) or "none"
@@ -373,9 +372,7 @@ def _test_ollama_connection(
                 f"at {endpoint}. Available models: {available_str}",
             )
         if not deep:
-            return (
-                f"Connected to Ollama at {endpoint}, model '{model}' is available."
-            )
+            return f"Connected to Ollama at {endpoint}, model '{model}' is available."
     if not deep:
         return f"Connected to Ollama at {endpoint}."
 

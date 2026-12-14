@@ -6684,7 +6684,10 @@ class TestApplyAISuggestionsWorkflowAction(
         changed = self.apply(action, suggestions)
 
         self.assertEqual(changed, [])
-        self.assertEqual(CustomFieldInstance.objects.filter(document=self.doc).count(), 0)
+        self.assertEqual(
+            CustomFieldInstance.objects.filter(document=self.doc).count(),
+            0,
+        )
 
     def test_custom_field_existing_value_respects_overwrite(self) -> None:
         """

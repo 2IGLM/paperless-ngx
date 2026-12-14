@@ -61,6 +61,8 @@ export const SETTINGS_KEYS = {
   USE_NATIVE_PDF_VIEWER: 'general-settings:document-details:native-pdf-viewer',
   PDF_VIEWER_ZOOM_SETTING:
     'general-settings:document-details:pdf-viewer-zoom-setting',
+  DOWNLOAD_USE_FORMATTED_FILENAME:
+    'general-settings:download:use-formatted-filename',
   DATE_LOCALE: 'general-settings:date-display:date-locale',
   DATE_FORMAT: 'general-settings:date-display:date-format',
   NOTIFICATIONS_CONSUMER_SUCCESS:
@@ -183,6 +185,11 @@ export const SETTINGS: UiSetting[] = [
   },
   {
     key: SETTINGS_KEYS.USE_NATIVE_PDF_VIEWER,
+    type: 'boolean',
+    default: false,
+  },
+  {
+    key: SETTINGS_KEYS.DOWNLOAD_USE_FORMATTED_FILENAME,
     type: 'boolean',
     default: false,
   },

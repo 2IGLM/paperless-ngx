@@ -117,7 +117,11 @@ class TestLLMConnection(TestCase):
 
     @patch("paperless_ai.connection.create_pinned_httpx_client")
     @patch("openai.OpenAI")
-    def test_openai_like_connection_error(self, mock_openai, mock_create_client) -> None:
+    def test_openai_like_connection_error(
+        self,
+        mock_openai,
+        mock_create_client,
+    ) -> None:
         # Regression test: openai wraps transport failures in
         # APIConnectionError, which is not an httpx.HTTPError subclass and
         # used to bubble up as an unhandled server error (HTTP 500).
@@ -125,7 +129,8 @@ class TestLLMConnection(TestCase):
 
         mock_client = Mock()
         mock_client.chat.completions.create.side_effect = APIConnectionError(
-            request=Mock(), message="Connection error.",
+            request=Mock(),
+            message="Connection error.",
         )
 
         with patch("openai.OpenAI", return_value=mock_client):

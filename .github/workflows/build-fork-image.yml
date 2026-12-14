@@ -1,14 +1,12 @@
-# Build-fork-image.yml — Baut das komplette paperless-ngx-Image aus diesem Fork
-# und pusht es zu GHCR (ghcr.io/2igm/paperless-ngx).
+# Build-fork-image.yml - Builds the complete paperless-ngx image from this
+# fork and pushes it to GHCR (ghcr.io/2iglm/paperless-ngx).
 #
-# Ziel: Deployment auf dem NAS ohne lokalen NAS-Build (siehe LOCAL-NOTES.md
-# Abschnitt 2026-12-14n). Nur linux/amd64 (Ziel NAS DXP4800 = x86_64).
+# Purpose: deployment on the NAS without a local NAS build (see LOCAL-NOTES.md
+# section 2026-12-14n). linux/amd64 only (target NAS DXP4800 = x86_64).
 #
-# Hinweis: Diese Datei ist fork-spezifisch. Sie triggert nur bei Pushes auf
-# unten genannte Branches bzw. manuell — ein Upstream-PR würde sie nicht auslösen.
-
+# Note: This file is fork-specific. It is triggered only by pushes to the
+# branches listed below or manually; an upstream PR would not trigger it.
 name: Build fork image (GHCR)
-
 on:
   workflow_dispatch:
   push:
@@ -16,11 +14,10 @@ on:
       - feature/llm-connection-test
       - feature/workflow-owner-filters
       - feature/ai-custom-fields
+      - feature/persist-formatted-filename-download
       - dev
-
 env:
   REGISTRY: ghcr.io
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,21 +27,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set repository name (lowercase)
         id: repo
         run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Docker metadata
         id: docker-meta
         uses: docker/metadata-action@v5
@@ -53,7 +46,6 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-,format=short
-
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
