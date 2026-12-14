@@ -1548,7 +1548,6 @@ export class WorkflowEditDialogComponent
       },
       passwords: [],
       ai_suggestion_fields: [],
-      ai_include_custom_fields: false,
       ai_create_missing: false,
       ai_overwrite_existing: false,
     }
