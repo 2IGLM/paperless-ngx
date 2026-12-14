@@ -87,6 +87,7 @@ export interface ConfigOption {
   category: string
   section?: string
   note?: string
+  step?: number
 }
 
 function mapToItems(enumObj: Object): Array<{ id: string; name: string }> {
@@ -440,7 +441,8 @@ export const PaperlessConfigOptions: ConfigOption[] = [
     type: ConfigOptionType.Number,
     config_key: 'PAPERLESS_AI_LLM_TEMPERATURE',
     category: ConfigCategory.AI,
-    note: $localize`Controls randomness (0.0 = deterministic, 2.0 = very random). Leave empty to use the backend's default.`,
+    step: 0.1,
+    note: $localize`Controls randomness (0.0 = deterministic, 2.0 = very random). Defaults to 0.1; leave empty to use the backend's default.`,
   },
   {
     key: 'llm_tool_required',

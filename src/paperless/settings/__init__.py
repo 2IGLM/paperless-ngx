@@ -1270,7 +1270,7 @@ LLM_MODEL = os.getenv("PAPERLESS_AI_LLM_MODEL")
 LLM_API_KEY = os.getenv("PAPERLESS_AI_LLM_API_KEY")
 LLM_ENDPOINT = os.getenv("PAPERLESS_AI_LLM_ENDPOINT")
 LLM_OUTPUT_LANGUAGE = os.getenv("PAPERLESS_AI_LLM_OUTPUT_LANGUAGE")
-LLM_TEMPERATURE: float | None = get_float_from_env("PAPERLESS_AI_LLM_TEMPERATURE")
+LLM_TEMPERATURE: float | None = get_float_from_env("PAPERLESS_AI_LLM_TEMPERATURE", 0.1)
 if LLM_TEMPERATURE is not None and not 0.0 <= LLM_TEMPERATURE <= 2.0:
     raise ImproperlyConfigured(
         "PAPERLESS_AI_LLM_TEMPERATURE must be between 0.0 and 2.0",

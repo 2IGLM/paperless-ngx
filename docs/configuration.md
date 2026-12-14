@@ -2293,7 +2293,7 @@ models refuse tool calls on the chat completions API unless reasoning is off:
 
 : Controls randomness in LLM output generation. Must be between 0.0 (deterministic) and 2.0 (very random). Lower values produce more focused, repetitive responses; higher values produce more creative, varied responses.
 
-    Defaults to None, which uses the backend's own default temperature setting.
+    Defaults to 0.1. Set to an empty/unset value to use the backend's own default temperature setting.
 
 #### [`PAPERLESS_AI_LLM_TOOL_REQUIRED=<bool>`](#PAPERLESS_AI_LLM_TOOL_REQUIRED) {#PAPERLESS_AI_LLM_TOOL_REQUIRED}
 
