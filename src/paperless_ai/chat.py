@@ -150,7 +150,9 @@ async def stream_chat_with_documents(
     finally:
         # One row per chat query; token counts are not attributed per
         # query here because the synthesizer may issue several LLM calls.
-        record_ai_call(
+        # The ORM write must run in a worker thread: this block executes in
+        # an async context, where Django rejects synchronous queries.
+        await sync_to_async(record_ai_call)(
             AICallLog.CallerChoices.CHAT,
             duration_ms=int((time.monotonic() - start) * 1000),
             success=not error,
