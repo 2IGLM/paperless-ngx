@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core'
 import { RouterModule, Routes } from '@angular/router'
+import { AiUsageComponent } from './components/admin/ai-usage/ai-usage.component'
 import { ConfigComponent } from './components/admin/config/config.component'
 import { LogsComponent } from './components/admin/logs/logs.component'
 import { SettingsComponent } from './components/admin/settings/settings.component'
@@ -174,6 +175,15 @@ export const routes: Routes = [
         path: 'storagepaths',
         redirectTo: '/attributes/storagepaths',
         pathMatch: 'full',
+      },
+      {
+        path: 'ai-usage',
+        component: AiUsageComponent,
+        canActivate: [PermissionsGuard],
+        data: {
+          requireAdmin: true,
+          componentName: 'AiUsageComponent',
+        },
       },
       {
         path: 'logs',

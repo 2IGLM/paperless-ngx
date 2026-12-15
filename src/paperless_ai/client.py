@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -8,6 +9,9 @@ from typing import Final
 import httpx
 
 from paperless.models import LLMBackend
+from paperless_ai.telemetry import extract_http_status
+from paperless_ai.telemetry import extract_token_counts
+from paperless_ai.telemetry import record_ai_call
 
 if TYPE_CHECKING:
     from llama_index.llms.ollama import Ollama
@@ -133,6 +137,9 @@ class AIClient:
         prompt: str,
         *,
         allowed_candidate_ids: dict[str, set[int]] | None = None,
+        caller: str | None = None,
+        document=None,
+        user=None,
     ) -> ClassificationSuggestions:
         logger.debug(
             "Running LLM query against %s with model %s",
@@ -142,45 +149,99 @@ class AIClient:
 
         from llama_index.core.llms import ChatMessage
 
-        if self.settings.llm_backend == LLMBackend.OLLAMA:
-            with self._normalize_errors():
-                result = self.llm.chat(
-                    [ChatMessage(role="user", content=prompt)],
-                    format=DocumentClassifierSchema.model_json_schema(),
-                    think=False,
+        start = time.monotonic()
+        result = None
+        error: Exception | None = None
+        try:
+            if self.settings.llm_backend == LLMBackend.OLLAMA:
+                with self._normalize_errors():
+                    result = self.llm.chat(
+                        [ChatMessage(role="user", content=prompt)],
+                        format=DocumentClassifierSchema.model_json_schema(),
+                        think=False,
+                    )
+                logger.debug("LLM query result: %s", result)
+                parsed = DocumentClassifierSchema(**json.loads(result.message.content))
+                suggestions = model_to_classification_suggestions(
+                    parsed,
+                    allowed_candidate_ids,
                 )
-            logger.debug("LLM query result: %s", result)
-            parsed = DocumentClassifierSchema(**json.loads(result.message.content))
-            return model_to_classification_suggestions(
-                parsed,
-                allowed_candidate_ids,
-            )
+            else:
+                from llama_index.core.program.function_program import get_function_tool
 
-        from llama_index.core.program.function_program import get_function_tool
-
-        tool = get_function_tool(DocumentClassifierSchema)
-        user_msg = ChatMessage(
-            role="user",
-            content=f"{prompt}\n\n"
-            f"Answer by calling the {tool.metadata.name} tool. Do not write the answer as text.",
-        )
-        with self._normalize_errors():
-            result = self.llm.chat_with_tools(
-                tools=[tool],
-                user_msg=user_msg,
-                chat_history=[],
-                allow_parallel_tool_calls=True,
-                tool_required=self.settings.llm_tool_required,
-            )
-            tool_calls = self.llm.get_tool_calls_from_response(
+                tool = get_function_tool(DocumentClassifierSchema)
+                user_msg = ChatMessage(
+                    role="user",
+                    content=f"{prompt}\n\n"
+                    f"Answer by calling the {tool.metadata.name} tool. Do not write the answer as text.",
+                )
+                with self._normalize_errors():
+                    result = self.llm.chat_with_tools(
+                        tools=[tool],
+                        user_msg=user_msg,
+                        chat_history=[],
+                        allow_parallel_tool_calls=True,
+                        tool_required=self.settings.llm_tool_required,
+                    )
+                    tool_calls = self.llm.get_tool_calls_from_response(
+                        result,
+                        error_on_no_tool_call=True,
+                    )
+                logger.debug("LLM query result: %s", tool_calls)
+                parsed = DocumentClassifierSchema(**tool_calls[0].tool_kwargs)
+                suggestions = model_to_classification_suggestions(
+                    parsed,
+                    allowed_candidate_ids,
+                )
+        except Exception as exc:
+            error = exc
+        finally:
+            self._record_call(
+                caller,
                 result,
-                error_on_no_tool_call=True,
+                start,
+                success=error is None,
+                error_type=type(error).__name__ if error else "",
+                error_message=str(error) if error else "",
+                http_status=extract_http_status(error) if error else None,
+                document=document,
+                user=user,
             )
-        logger.debug("LLM query result: %s", tool_calls)
-        parsed = DocumentClassifierSchema(**tool_calls[0].tool_kwargs)
-        return model_to_classification_suggestions(
-            parsed,
-            allowed_candidate_ids,
+        if error is not None:
+            raise error
+        return suggestions
+
+    def _record_call(
+        self,
+        caller: str | None,
+        result,
+        start: float,
+        *,
+        success: bool = True,
+        error_type: str = "",
+        error_message: str = "",
+        http_status: int | None = None,
+        document=None,
+        user=None,
+    ) -> None:
+        if not caller:
+            return
+        prompt_tokens, completion_tokens = (
+            extract_token_counts(result) if result is not None else (None, None)
+        )
+        record_ai_call(
+            caller,
+            backend=self.settings.llm_backend or "",
+            model=self.settings.llm_model or "",
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            success=success,
+            error_type=error_type,
+            error_message=error_message,
+            http_status=http_status,
+            document=document,
+            user=user,
         )
 
     @contextmanager

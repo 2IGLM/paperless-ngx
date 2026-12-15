@@ -1,0 +1,128 @@
+// Bar area height and the label strip below the bars must stay in sync
+// with the gridline / scale offsets below.
+$chart-bars-height: 100px;
+$chart-label-height: 0.7rem;
+$chart-axis-height: calc(#{$chart-label-height} + 4px); // label + margin-top
+
+.chart-wrap {
+  display: flex;
+  align-items: stretch;
+}
+
+.chart-scale {
+  position: relative;
+  width: 3.5rem;
+  flex: 0 0 auto;
+}
+
+.chart-scale-label {
+  position: absolute;
+  right: 4px;
+  font-size: 0.65rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+  transform: translateY(50%);
+}
+
+.chart-scale-top {
+  bottom: calc(#{$chart-bars-height} + #{$chart-axis-height});
+}
+
+.chart-scale-mid {
+  bottom: calc(#{$chart-bars-height} / 2 + #{$chart-axis-height});
+}
+
+.chart-scale-bottom {
+  bottom: $chart-axis-height;
+}
+
+.chart {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  overflow-x: auto;
+  min-height: calc(#{$chart-bars-height} + #{$chart-axis-height} + 4px);
+  padding-bottom: 4px;
+  flex: 1 1 auto;
+}
+
+.chart-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--bs-border-color);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.chart-gridline-top {
+  bottom: calc(#{$chart-bars-height} + #{$chart-axis-height});
+}
+
+.chart-gridline-mid {
+  bottom: calc(#{$chart-bars-height} / 2 + #{$chart-axis-height});
+}
+
+.chart-peak-label {
+  font-size: 0.65rem;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+  margin-bottom: 2px;
+}
+
+.chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 48px;
+  flex: 1 0 auto;
+  cursor: default;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: $chart-bars-height;
+  position: relative;
+  z-index: 1;
+}
+
+.chart-bar {
+  width: 12px;
+  min-height: 0;
+  border-radius: 2px 2px 0 0;
+}
+
+.chart-bar-prompt {
+  background-color: var(--bs-primary);
+}
+
+.chart-bar-completion {
+  background-color: var(--bs-success);
+}
+
+.chart-label {
+  font-size: $chart-label-height;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+  margin-top: 4px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+.legend-swatch-prompt {
+  background-color: var(--bs-primary);
+}
+
+.legend-swatch-completion {
+  background-color: var(--bs-success);
+}

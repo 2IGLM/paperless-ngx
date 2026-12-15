@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import TYPE_CHECKING
@@ -119,7 +120,16 @@ async def stream_chat_with_documents(
     *,
     unrestricted: bool = False,
     output_language: str | None = None,
+    user=None,
 ) -> AsyncIterator[str]:
+    from paperless.models import AICallLog
+    from paperless_ai.telemetry import extract_http_status
+    from paperless_ai.telemetry import record_ai_call
+
+    start = time.monotonic()
+    error: str = ""
+    error_message: str = ""
+    error_exc: Exception | None = None
     try:
         async with aclosing(
             _stream_chat_with_documents(
@@ -132,8 +142,25 @@ async def stream_chat_with_documents(
             async for chunk in chunks:
                 yield chunk
     except Exception as e:
+        error = type(e).__name__
+        error_message = str(e)
+        error_exc = e
         logger.exception("Failed to stream document chat response: %s", e)
         yield CHAT_ERROR_MESSAGE
+    finally:
+        # One row per chat query; token counts are not attributed per
+        # query here because the synthesizer may issue several LLM calls.
+        # The ORM write must run in a worker thread: this block executes in
+        # an async context, where Django rejects synchronous queries.
+        await sync_to_async(record_ai_call)(
+            AICallLog.CallerChoices.CHAT,
+            duration_ms=int((time.monotonic() - start) * 1000),
+            success=not error,
+            error_type=error,
+            error_message=error_message,
+            http_status=extract_http_status(error_exc) if error_exc else None,
+            user=user,
+        )
 
 
 async def _stream_chat_with_documents(

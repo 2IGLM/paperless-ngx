@@ -170,6 +170,17 @@ def parse_beat_schedule() -> dict:
             },
         },
         {
+            "name": "Cleanup AI telemetry",
+            "env_key": "PAPERLESS_AI_TELEMETRY_CLEANUP_CRON",
+            # Default daily at 03:00
+            "env_default": "0 3 * * *",
+            "task": "documents.tasks.cleanup_ai_telemetry",
+            "options": {
+                # 1 hour before default schedule runs again
+                "expires": 23.0 * 60.0 * 60.0,
+            },
+        },
+        {
             "name": "Cleanup expired share link bundles",
             "env_key": "PAPERLESS_SHARE_LINK_BUNDLE_CLEANUP_CRON",
             # Default daily at 02:00

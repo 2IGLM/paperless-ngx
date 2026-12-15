@@ -28,6 +28,7 @@ from documents.models import StoragePath
 from documents.models import Tag
 from documents.models import UiSettings
 from documents.signals.handlers import update_llm_suggestions_cache
+from paperless.models import AICallLog
 from paperless.models import ApplicationConfiguration
 from paperless_ai.exceptions import LLMProviderError
 from paperless_ai.exceptions import LLMTimeoutError
@@ -522,6 +523,7 @@ class TestAISuggestions(DirectoriesMixin, TestCase):
             self.document,
             self.user,
             None,
+            telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_UI,
         )
 
     @patch("paperless_ai.ai_classifier.get_ai_document_classification")
@@ -553,6 +555,7 @@ class TestAISuggestions(DirectoriesMixin, TestCase):
             self.document,
             self.user,
             "de-de",
+            telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_UI,
         )
         self.assertEqual(
             get_llm_suggestion_cache(
@@ -592,6 +595,7 @@ class TestAISuggestions(DirectoriesMixin, TestCase):
             self.document,
             self.user,
             "fr-fr",
+            telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_UI,
         )
         self.assertEqual(
             get_llm_suggestion_cache(
@@ -695,6 +699,7 @@ class TestAISuggestions(DirectoriesMixin, TestCase):
             self.document,
             second_user,
             None,
+            telemetry_caller=AICallLog.CallerChoices.CLASSIFICATION_UI,
         )
         self.assertIsNotNone(
             get_llm_suggestion_cache(

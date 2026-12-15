@@ -73,6 +73,7 @@ from documents.signals.handlers import send_websocket_document_updated
 from documents.utils import IterWrapper
 from documents.utils import compute_checksum
 from documents.utils import identity
+from documents.utils import remove_nul_characters
 from documents.versioning import annotate_effective_content
 from documents.workflows.utils import get_workflows_for_trigger
 from paperless.config import AIConfig
@@ -446,6 +447,7 @@ def update_document_content_maybe_archive_file(
             barcodes = _read_barcodes_for_reprocess(document)
 
             thumbnail = parser.get_thumbnail(document.source_path, mime_type)
+            text = remove_nul_characters(parser.get_text())
 
             # media.lock first, then the transaction: never wait on media.lock
             # while this transaction holds the document row. Also keeps the
@@ -467,7 +469,7 @@ def update_document_content_maybe_archive_file(
                     )
                     Document.objects.filter(pk=document.pk).update(
                         archive_checksum=checksum,
-                        content=parser.get_text(),
+                        content=text,
                         archive_filename=document.archive_filename,
                     )
                     newDocument = Document.objects.get(pk=document.pk)
@@ -492,14 +494,14 @@ def update_document_content_maybe_archive_file(
                         )
                 else:
                     Document.objects.filter(pk=document.pk).update(
-                        content=parser.get_text(),
+                        content=text,
                     )
 
                     if settings.AUDIT_LOG_ENABLED:
                         LogEntry.objects.log_create(
                             instance=oldDocument,
                             changes={
-                                "content": [oldDocument.content, parser.get_text()],
+                                "content": [oldDocument.content, text],
                             },
                             additional_data={
                                 "reason": "Update document content",
@@ -1057,6 +1059,31 @@ def cleanup_expired_share_link_bundles() -> None:
             )
     if count:
         logger.info("Deleted %s expired share link bundle(s)", count)
+
+
+@shared_task
+def cleanup_ai_telemetry() -> None:
+    """
+    Delete AI telemetry rows older than the configured retention period.
+    Retention of 0 days keeps rows forever.
+    """
+    from django.conf import settings
+
+    retention_days = settings.AI_TELEMETRY_RETENTION_DAYS
+    if retention_days == 0:
+        return
+
+    from paperless.models import AICallLog
+
+    cutoff = timezone.now() - datetime.timedelta(days=retention_days)
+    expired = AICallLog.objects.filter(timestamp__lt=cutoff)
+    count, _ = expired.delete()
+    if count:
+        logger.info(
+            "Deleted %s AI telemetry row(s) older than %s days",
+            count,
+            retention_days,
+        )
 
 
 @shared_task

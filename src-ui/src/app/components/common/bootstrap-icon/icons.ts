@@ -131,6 +131,7 @@ import plus from 'bootstrap-icons/icons/plus.svg'
 import printer from 'bootstrap-icons/icons/printer.svg'
 import questionCircle from 'bootstrap-icons/icons/question-circle.svg'
 import receipt from 'bootstrap-icons/icons/receipt.svg'
+import robot from 'bootstrap-icons/icons/robot.svg'
 import safe from 'bootstrap-icons/icons/safe.svg'
 import scissors from 'bootstrap-icons/icons/scissors.svg'
 import search from 'bootstrap-icons/icons/search.svg'
@@ -300,6 +301,7 @@ export const icons: Record<string, string> = {
   printer,
   questionCircle,
   receipt,
+  robot,
   safe,
   scissors,
   search,

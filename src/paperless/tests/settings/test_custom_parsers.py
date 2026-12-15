@@ -196,6 +196,7 @@ def make_expected_schedule(
     workflow_expire = 59.0 * 60.0
     llm_index_expire = 23.0 * 60.0 * 60.0
     share_link_cleanup_expire = 23.0 * 60.0 * 60.0
+    ai_telemetry_cleanup_expire = 23.0 * 60.0 * 60.0
     session_cleanup_expire = 23.0 * 60.0 * 60.0
 
     schedule: dict[str, Any] = {
@@ -252,6 +253,14 @@ def make_expected_schedule(
             "schedule": crontab(minute="10", hour="2"),
             "options": {
                 "expires": llm_index_expire,
+                "headers": {"trigger_source": "scheduled"},
+            },
+        },
+        "Cleanup AI telemetry": {
+            "task": "documents.tasks.cleanup_ai_telemetry",
+            "schedule": crontab(minute=0, hour="3"),
+            "options": {
+                "expires": ai_telemetry_cleanup_expire,
                 "headers": {"trigger_source": "scheduled"},
             },
         },
@@ -322,6 +331,7 @@ class TestParseBeatSchedule:
                     "PAPERLESS_LLM_INDEX_TASK_CRON": "disable",
                     "PAPERLESS_SHARE_LINK_BUNDLE_CLEANUP_CRON": "disable",
                     "PAPERLESS_SESSION_CLEANUP_TASK_CRON": "disable",
+                    "PAPERLESS_AI_TELEMETRY_CLEANUP_CRON": "disable",
                 },
                 {},
                 id="all-disabled",

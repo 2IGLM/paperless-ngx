@@ -361,6 +361,7 @@ def get_ai_document_classification(
     output_language: str | None = None,
     *,
     include_custom_fields: bool = False,
+    telemetry_caller: str | None = None,
 ) -> ClassificationSuggestions:
     ai_config = AIConfig()
 
@@ -382,11 +383,17 @@ def get_ai_document_classification(
         result = client.run_llm_query(
             prompt,
             allowed_candidate_ids=_candidate_id_allowlist(candidates),
+            caller=telemetry_caller,
+            document=document,
+            user=user,
         )
         suggestions = parse_ai_response(result)
         if output_language:
             localized = client.run_llm_query(
                 build_localization_prompt(suggestions, output_language),
+                caller=telemetry_caller,
+                document=document,
+                user=user,
             )
             localized_suggestions = parse_ai_response(localized)
 
