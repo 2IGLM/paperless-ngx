@@ -175,8 +175,9 @@ from documents.models import UiSettings
 from documents.models import Workflow
 from documents.models import WorkflowAction
 from documents.models import WorkflowTrigger
+from documents.parsers import PageImageFormat
 from documents.parsers import ParseError
-from documents.parsers import rasterize_pdf_page_to_png
+from documents.parsers import rasterize_pdf_page
 from documents.permissions import AcknowledgeTasksPermissions
 from documents.permissions import PaperlessAdminPermissions
 from documents.permissions import PaperlessNotePermissions
@@ -264,6 +265,7 @@ from documents.versioning import get_root_document
 from documents.versioning import latest_version_content_prefetch
 from documents.versioning import resolve_effective_document
 from documents.versioning import resolve_requested_version_for_root
+from documents.versioning import version_metadata_prefetch
 from documents.versioning import versions_newest_first
 from paperless import version
 from paperless.celery import app as celery_app
@@ -1190,18 +1192,7 @@ class DocumentViewSet(
         # database to fully sort and dedupe every visible document before
         # it can apply LIMIT, which is disastrous at scale.
         prefetches = [
-            Prefetch(
-                "versions",
-                queryset=Document.objects.only(
-                    "id",
-                    "added",
-                    "checksum",
-                    "version_label",
-                    "root_document_id",
-                    "version_index",
-                    "page_count",
-                ),
-            ),
+            version_metadata_prefetch(),
             "tags",
             Prefetch(
                 "custom_fields",
@@ -6098,7 +6089,7 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
                 description="1-based page number",
             ),
         ],
-        responses={(200, "image/png"): OpenApiTypes.BINARY},
+        responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
     )
     @action(
         detail=False,
@@ -6149,12 +6140,12 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
 
         settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=settings.SCRATCH_DIR) as tmp_dir:
-            rendered = Path(tmp_dir) / "page.png"
             try:
-                rasterize_pdf_page_to_png(
+                rendered = rasterize_pdf_page(
                     doc_path,
-                    rendered,
+                    Path(tmp_dir) / "page",
                     dpi=150,
+                    image_format=PageImageFormat.JPEG,
                     page=page_number,
                     timeout=30,
                 )
@@ -6172,7 +6163,7 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
 
             content = rendered.read_bytes()
 
-        return HttpResponse(content, content_type="image/png")
+        return HttpResponse(content, content_type="image/jpeg")
 
     @extend_schema(
         request=OcrTemplateTestSerializer,
