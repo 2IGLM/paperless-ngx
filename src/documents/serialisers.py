@@ -97,7 +97,9 @@ from documents.validators import monetary_validator
 from documents.validators import uri_validator
 from documents.validators import url_validator
 from documents.versioning import has_prefetched_effective_content
+from documents.versioning import latest_version_content_prefetch
 from documents.versioning import sort_versions_newest_first
+from documents.versioning import version_metadata_prefetch
 from documents.zone_ocr import OCR_SUPPORTED_FIELD_TYPES
 from documents.zone_ocr import ZoneOcrSkipReason
 from documents.zone_ocr import field_key
@@ -448,7 +450,19 @@ class OwnedObjectSerializer(
 
     def validate_unique_together(self, validated_data, instance=None) -> None:
         # workaround for https://github.com/encode/django-rest-framework/issues/9358
-        if "owner" in validated_data and "name" in self.Meta.fields:
+        if "name" not in self.Meta.fields:
+            return
+        if instance is not None:
+            owner = validated_data.get("owner", instance.owner)
+            if owner == instance.owner and (
+                validated_data.get("name", instance.name) == instance.name
+            ):
+                # Nothing the constraint covers changes, and rows saved before it
+                # was enforced can already be duplicates
+                return
+            # An update that does not mention the owner keeps the current one
+            validated_data = {**validated_data, "owner": owner}
+        if "owner" in validated_data:
             name = validated_data.get("name", instance.name if instance else None)
             objects = (
                 self.Meta.model.objects.exclude(pk=instance.pk)
@@ -973,6 +987,7 @@ class DuplicateDocumentSummarySerializer(serializers.Serializer[dict[str, Any]])
 
 class _DocumentVersionInfo(TypedDict):
     id: int
+    version_index: int | None
     added: datetime
     version_label: str | None
     checksum: str | None
@@ -982,6 +997,7 @@ class _DocumentVersionInfo(TypedDict):
 class DocumentVersionInfoSerializer(serializers.Serializer[_DocumentVersionInfo]):
     id = serializers.IntegerField()
     added = serializers.DateTimeField()
+    version_index = serializers.IntegerField(allow_null=True)
     version_label = serializers.CharField(required=False, allow_null=True)
     checksum = serializers.CharField(required=False, allow_null=True)
     is_root = serializers.BooleanField()
@@ -1030,6 +1046,11 @@ class DocumentSerializer(
         allow_null=True,
         required=False,
     )
+
+    @property
+    def can_view_notes(self) -> bool:
+        user = getattr(self.context.get("request"), "user", self.user)
+        return user is not None and user.has_perm("documents.view_note")
 
     def get_page_count(self, obj) -> int | None:
         # Like content versions get their own page count from the newest version,
@@ -1087,6 +1108,7 @@ class DocumentSerializer(
             return {
                 "id": doc.id,
                 "added": doc.added,
+                "version_index": doc.version_index,
                 "version_label": doc.version_label,
                 "checksum": doc.checksum,
                 "is_root": doc.id == root_doc.id,
@@ -1115,6 +1137,8 @@ class DocumentSerializer(
             doc["content"] = instance.get_effective_content() or ""
         if self.truncate_content and "content" in self.fields:
             doc["content"] = doc.get("content")[0:550]
+        if "notes" in doc and not self.can_view_notes:
+            doc["notes"] = []
         return doc
 
     def to_internal_value(self, data):
@@ -1280,11 +1304,18 @@ class SearchResultListSerializer(serializers.ListSerializer[Document]):
 
 
 class SearchResultSerializer(DocumentSerializer):
-    @staticmethod
-    def fetch_documents(ids):
+    def fetch_documents(self, ids):
         """
         Return a dict that maps given document IDs to Document objects.
         """
+        prefetches = [
+            "tags",
+            "custom_fields",
+            "notes",
+            version_metadata_prefetch(),
+        ]
+        if "content" in self.fields:
+            prefetches.append(latest_version_content_prefetch())
         return {
             document.id: document
             for document in Document.objects.select_related(
@@ -1293,7 +1324,7 @@ class SearchResultSerializer(DocumentSerializer):
                 "document_type",
                 "owner",
             )
-            .prefetch_related("tags", "custom_fields", "notes")
+            .prefetch_related(*prefetches)
             .filter(id__in=ids)
         }
 
@@ -1312,7 +1343,9 @@ class SearchResultSerializer(DocumentSerializer):
         r["__search_hit__"] = {
             "score": hit["score"],
             "highlights": highlights.get("content", ""),
-            "note_highlights": highlights.get("notes") or None,
+            "note_highlights": (highlights.get("notes") or None)
+            if self.can_view_notes
+            else None,
             "rank": hit["rank"],
         }
 
@@ -1330,6 +1363,11 @@ class SavedViewFilterRuleSerializer(serializers.ModelSerializer[SavedViewFilterR
 
 class SavedViewSerializer(OwnedObjectSerializer):
     filter_rules = SavedViewFilterRuleSerializer(many=True)
+    display_fields = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = SavedView
@@ -1471,15 +1509,20 @@ class SavedViewSerializer(OwnedObjectSerializer):
         attrs = super().validate(attrs)
         if "display_fields" in attrs and attrs["display_fields"] is not None:
             for field in attrs["display_fields"]:
-                if (
-                    SavedView.DisplayFields.CUSTOM_FIELD[:-2] in field
-                ):  # i.e. check for 'custom_field_' prefix
-                    field_id = int(re.search(r"\d+", field)[0])
-                    if not CustomField.objects.filter(id=field_id).exists():
+                # i.e. 'custom_field_' followed by the id of a custom field
+                custom_field = re.fullmatch(
+                    rf"{re.escape(SavedView.DisplayFields.CUSTOM_FIELD[:-2])}(\d{{1,18}})",
+                    field,
+                )
+                if custom_field:
+                    if not CustomField.objects.filter(id=custom_field[1]).exists():
                         raise serializers.ValidationError(
                             f"Invalid field: {field}",
                         )
-                elif field not in SavedView.DisplayFields.values:
+                elif (
+                    field not in SavedView.DisplayFields.values
+                    or field == SavedView.DisplayFields.CUSTOM_FIELD
+                ):
                     raise serializers.ValidationError(
                         f"Invalid field: {field}",
                     )
