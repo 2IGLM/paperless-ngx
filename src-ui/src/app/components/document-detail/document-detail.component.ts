@@ -6,6 +6,7 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  Type,
   ViewChild,
 } from '@angular/core'
 import {
@@ -1181,12 +1182,31 @@ export class DocumentDetailComponent
       })
   }
 
-  createTag(newName: string) {
-    var modal = this.modalService.open(TagEditDialogComponent, {
-      backdrop: 'static',
-    })
+  private openCreateDialog(
+    dialog: Type<unknown>,
+    typeName: string,
+    newName: string
+  ): NgbModalRef {
+    const modal = this.modalService.open(dialog, { backdrop: 'static' })
     modal.componentInstance.dialogMode.set(EditDialogMode.CREATE)
     if (newName) modal.componentInstance.object = { name: newName }
+    modal.componentInstance.failed
+      .pipe(takeUntil(this.unsubscribeNotifier))
+      .subscribe((error) => {
+        this.toastService.showError(
+          $localize`Error occurred while creating ${typeName}.`,
+          error
+        )
+      })
+    return modal
+  }
+
+  createTag(newName: string) {
+    const modal = this.openCreateDialog(
+      TagEditDialogComponent,
+      $localize`tag`,
+      newName
+    )
     modal.componentInstance.succeeded
       .pipe(
         tap((newTag: Tag) => {
@@ -1214,11 +1234,11 @@ export class DocumentDetailComponent
   }
 
   createDocumentType(newName: string) {
-    var modal = this.modalService.open(DocumentTypeEditDialogComponent, {
-      backdrop: 'static',
-    })
-    modal.componentInstance.dialogMode.set(EditDialogMode.CREATE)
-    if (newName) modal.componentInstance.object = { name: newName }
+    const modal = this.openCreateDialog(
+      DocumentTypeEditDialogComponent,
+      $localize`document type`,
+      newName
+    )
     modal.componentInstance.succeeded
       .pipe(
         switchMap((newDocumentType) => {
@@ -1244,11 +1264,11 @@ export class DocumentDetailComponent
   }
 
   createCorrespondent(newName: string) {
-    var modal = this.modalService.open(CorrespondentEditDialogComponent, {
-      backdrop: 'static',
-    })
-    modal.componentInstance.dialogMode.set(EditDialogMode.CREATE)
-    if (newName) modal.componentInstance.object = { name: newName }
+    const modal = this.openCreateDialog(
+      CorrespondentEditDialogComponent,
+      $localize`correspondent`,
+      newName
+    )
     modal.componentInstance.succeeded
       .pipe(
         switchMap((newCorrespondent) => {
@@ -1276,11 +1296,11 @@ export class DocumentDetailComponent
   }
 
   createStoragePath(newName: string) {
-    var modal = this.modalService.open(StoragePathEditDialogComponent, {
-      backdrop: 'static',
-    })
-    modal.componentInstance.dialogMode.set(EditDialogMode.CREATE)
-    if (newName) modal.componentInstance.object = { name: newName }
+    const modal = this.openCreateDialog(
+      StoragePathEditDialogComponent,
+      $localize`storage path`,
+      newName
+    )
     modal.componentInstance.succeeded
       .pipe(
         switchMap((newStoragePath) => {

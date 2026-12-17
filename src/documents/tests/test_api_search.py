@@ -49,6 +49,22 @@ class TestDocumentSearchApi(DirectoriesMixin, APITestCase):
         reset_backend()
         super().tearDown()
 
+    def test_note_highlights_require_view_note(self) -> None:
+        user = UserFactory()
+        grant_global(user, "view_document")
+        doc = DocumentFactory(title="Reminder", owner=user)
+        Note.objects.create(document=doc, user=self.user, note="Reminder details")
+        get_backend().add_or_update(doc)
+
+        url = "/api/documents/?query=reminder"
+        hit = self.client.get(url).data["results"][0]
+        self.assertIn("details", hit["__search_hit__"]["note_highlights"])
+
+        self.client.force_authenticate(user)
+        hit = self.client.get(url).data["results"][0]
+        self.assertIsNone(hit["__search_hit__"]["note_highlights"])
+        self.assertEqual(hit["notes"], [])
+
     def test_search(self) -> None:
         d1 = Document.objects.create(
             title="invoice",
@@ -2287,6 +2303,15 @@ class TestDocumentSearchApi(DirectoriesMixin, APITestCase):
             page_count=42,
         )
         self._assert_query_finds(doc, "page_count:42")
+
+    def test_search_by_latest_version_page_count(self) -> None:
+        root = DocumentFactory(page_count=2)
+        DocumentFactory(root_document=root, version_index=1, page_count=1)
+        get_backend().add_or_update(root)
+
+        response = self.client.get("/api/documents/", {"query": "page_count:1"})
+        (result,) = response.data["results"]
+        self.assertEqual((result["id"], result["page_count"]), (root.id, 1))
 
     def test_search_by_original_filename(self) -> None:
         """
