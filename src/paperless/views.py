@@ -1055,7 +1055,6 @@ class UploadStatsView(APIView):
             return Response(status=403)
 
         from django.db.models import Count
-        from django.db.models import Sum
         from django.db.models.functions import TruncDay
         from django.db.models.functions import TruncMonth
         from django.db.models.functions import TruncWeek

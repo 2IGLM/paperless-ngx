@@ -29,8 +29,11 @@ export class UploadStatsService {
     const params = new HttpParams()
       .set('period', period)
       .set('interval', interval)
-    return this.http.get<UploadStats>(`${environment.apiBaseUrl}upload_stats/`, {
-      params,
-    })
+    return this.http.get<UploadStats>(
+      `${environment.apiBaseUrl}upload_stats/`,
+      {
+        params,
+      }
+    )
   }
 }

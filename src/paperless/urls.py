@@ -58,7 +58,6 @@ from documents.views import WorkflowViewSet
 from documents.views import serve_logo
 from paperless.consumers import StatusConsumer
 from paperless.views import AITelemetryErrorsView
-from paperless.views import UploadStatsView
 from paperless.views import AITelemetryView
 from paperless.views import ApiNotFoundView
 from paperless.views import ApplicationConfigurationViewSet
@@ -70,6 +69,7 @@ from paperless.views import PaperlessObtainAuthTokenView
 from paperless.views import ProfileView
 from paperless.views import SocialAccountProvidersView
 from paperless.views import TOTPView
+from paperless.views import UploadStatsView
 from paperless.views import UserViewSet
 from paperless_mail.views import MailAccountViewSet
 from paperless_mail.views import MailRuleViewSet
