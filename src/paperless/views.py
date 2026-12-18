@@ -1010,6 +1010,127 @@ class AITelemetryView(APIView):
         )
 
 
+class UploadStatsView(APIView):
+    """
+    Upload statistics for administrators: how many documents were added per
+    day/week/month plus total original file sizes. Sizes come from a single
+    directory walk over the originals, so the total is always up to date
+    without a per-document filesystem stat.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def _is_admin(self, user) -> bool:
+        return (
+            user is not None
+            and user.is_active
+            and (
+                getattr(user, "is_superuser", False) or getattr(user, "is_staff", False)
+            )
+        )
+
+    def _originals_sizes(self) -> dict[str, int]:
+        originals_dir = Path(settings.ORIGINALS_DIR)
+        if not originals_dir.is_dir():
+            return {}
+        sizes: dict[str, int] = {}
+        for entry in originals_dir.iterdir():
+            try:
+                if entry.is_file():
+                    sizes[entry.name] = entry.stat().st_size
+            except OSError:
+                # Skip files that vanished or cannot be stat'ed (e.g. races
+                # with the consumer); they simply count as missing size info.
+                continue
+        # Documents renamed via their file_type suffix (e.g. 0001040.pdf) do
+        # not match the stored filename; match by numeric prefix as fallback.
+        by_stem: dict[str, int] = {}
+        for name, size in sizes.items():
+            stem = name.split(".")[0]
+            by_stem.setdefault(stem, size)
+        return {**sizes, **{f"__stem__{k}": v for k, v in by_stem.items()}}
+
+    def get(self, request, *args, **kwargs):
+        if not self._is_admin(request.user):
+            return Response(status=403)
+
+        from django.db.models import Count
+        from django.db.models import Sum
+        from django.db.models.functions import TruncDay
+        from django.db.models.functions import TruncMonth
+        from django.db.models.functions import TruncWeek
+        from django.utils import timezone
+
+        from documents.models import Document
+
+        period = request.query_params.get("period", "all")
+        interval = request.query_params.get("interval", "day")
+
+        documents = Document.objects.filter(root_document__isnull=True)
+        now = timezone.now()
+        if period == "day":
+            documents = documents.filter(added__gte=now - datetime.timedelta(days=1))
+        elif period == "week":
+            documents = documents.filter(added__gte=now - datetime.timedelta(weeks=1))
+        elif period == "month":
+            documents = documents.filter(added__gte=now - datetime.timedelta(days=30))
+
+        trunc = {
+            "day": TruncDay,
+            "week": TruncWeek,
+            "month": TruncMonth,
+        }.get(interval, TruncDay)
+        series_rows = (
+            documents.annotate(date=trunc("added"))
+            .values("date")
+            .annotate(count=Count("id"))
+            .order_by("date")
+        )
+        series = [
+            {
+                # Trunc* may yield a date or a datetime depending on backend
+                "date": (
+                    row["date"].date().isoformat()
+                    if hasattr(row["date"], "date")
+                    else str(row["date"])
+                ),
+                "count": row["count"],
+            }
+            for row in series_rows
+        ]
+
+        totals = documents.aggregate(count=Count("id"))
+        total_count = totals["count"]
+
+        # Total original size: one directory walk, matched to visible
+        # documents via the stored (or fallback) media filename.
+        sizes = self._originals_sizes()
+        total_size = 0
+        sized_count = 0
+        # Plain distinct(): .distinct("filename") would emit DISTINCT ON,
+        # which SQLite (tests) does not support.
+        for filename in documents.values_list("filename", flat=True).distinct():
+            if filename is None:
+                continue
+            size = sizes.get(filename)
+            if size is None:
+                size = sizes.get(f"__stem__{Path(filename).name.split('.')[0]}")
+            if size is not None:
+                total_size += size
+                sized_count += 1
+
+        return Response(
+            {
+                "summary": {
+                    "count": total_count,
+                    "total_size": total_size,
+                    "sized_count": sized_count,
+                },
+                "series": series,
+            },
+        )
+
+
 @extend_schema(
     responses={
         (200, "application/json"): inline_serializer(

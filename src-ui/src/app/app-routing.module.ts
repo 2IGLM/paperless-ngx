@@ -5,6 +5,7 @@ import { ConfigComponent } from './components/admin/config/config.component'
 import { LogsComponent } from './components/admin/logs/logs.component'
 import { SettingsComponent } from './components/admin/settings/settings.component'
 import { TasksComponent } from './components/admin/tasks/tasks.component'
+import { UploadStatsComponent } from './components/admin/upload-stats/upload-stats.component'
 import { TrashComponent } from './components/admin/trash/trash.component'
 import { UsersAndGroupsComponent } from './components/admin/users-groups/users-groups.component'
 import { AppFrameComponent } from './components/app-frame/app-frame.component'
@@ -183,6 +184,15 @@ export const routes: Routes = [
         data: {
           requireAdmin: true,
           componentName: 'AiUsageComponent',
+        },
+      },
+      {
+        path: 'upload-stats',
+        component: UploadStatsComponent,
+        canActivate: [PermissionsGuard],
+        data: {
+          requireAdmin: true,
+          componentName: 'UploadStatsComponent',
         },
       },
       {
