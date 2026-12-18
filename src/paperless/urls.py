@@ -58,6 +58,7 @@ from documents.views import WorkflowViewSet
 from documents.views import serve_logo
 from paperless.consumers import StatusConsumer
 from paperless.views import AITelemetryErrorsView
+from paperless.views import UploadStatsView
 from paperless.views import AITelemetryView
 from paperless.views import ApiNotFoundView
 from paperless.views import ApplicationConfigurationViewSet
@@ -160,6 +161,11 @@ urlpatterns = [
                     "^ai/telemetry/",
                     AITelemetryView.as_view(),
                     name="ai_telemetry",
+                ),
+                re_path(
+                    "^upload_stats/",
+                    UploadStatsView.as_view(),
+                    name="upload_stats",
                 ),
                 re_path(
                     "^documents/",
