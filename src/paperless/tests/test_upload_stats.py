@@ -90,7 +90,7 @@ class TestUploadStatsEndpoint(DirectoriesMixin, APITestCase):
 
     def test_total_size_from_originals_dir(self) -> None:
         self.client.force_authenticate(user=self.admin)
-        doc = self._create_document(filename="0000001.pdf")
+        self._create_document(filename="0000001.pdf")
         self._write_original("0000001.pdf", 1234)
 
         response = self.client.get(self.ENDPOINT)
