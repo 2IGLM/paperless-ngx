@@ -1010,6 +1010,17 @@ class AITelemetryView(APIView):
         )
 
 
+@extend_schema(
+    responses={
+        (200, "application/json"): inline_serializer(
+            "UploadStatsResponse",
+            {
+                "summary": serializers.DictField(),
+                "series": serializers.ListField(child=serializers.DictField()),
+            },
+        ),
+    },
+)
 class UploadStatsView(APIView):
     """
     Upload statistics for administrators: how many documents were added per
